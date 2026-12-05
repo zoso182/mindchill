@@ -18,7 +18,15 @@ export class Occupancy {
     readonly rows: number,
     vehicles: readonly Vehicle[],
   ) {
-    for (const v of vehicles) for (const [x, y] of cellsOf(v)) this.map.set(this.key(x, y), v.id);
+    for (const v of vehicles) this.add(v);
+  }
+
+  add(v: Vehicle): void {
+    for (const [x, y] of cellsOf(v)) this.map.set(this.key(x, y), v.id);
+  }
+
+  remove(v: Vehicle): void {
+    for (const [x, y] of cellsOf(v)) if (this.map.get(this.key(x, y)) === v.id) this.map.delete(this.key(x, y));
   }
 
   private key(x: number, y: number) {
