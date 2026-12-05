@@ -16,7 +16,10 @@ const ARROW = 'M12 20V5M5.5 11.5L12 5l6.5 6.5';
  * Dibuja un vehículo visto desde arriba: auto descapotable, van ancha
  * o bus con espejos. Devuelve el grupo con el dibujo y su halo de pista.
  */
-export function drawVehicle(kind: VehicleKind, color: string): { art: SVGGElement; halo: SVGRectElement } {
+export const MYSTERY = '#A3A9B4';
+
+export function drawVehicle(kind: VehicleKind, color: string, mystery = false): { art: SVGGElement; halo: SVGRectElement } {
+  if (mystery) color = MYSTERY;
   const { w, l } = ART_SIZE[kind];
   const art = svg('g', { class: 'art' });
   const x0 = -w / 2;
@@ -66,6 +69,11 @@ export function drawVehicle(kind: VehicleKind, color: string): { art: SVGGElemen
     },
     art,
   );
+  if (mystery) {
+    // Oculto: interrogación en el centro, el color se descubre al quedar libre.
+    const q = svg('text', { x: 0, y: kind === 'auto' ? 12 : 8, 'text-anchor': 'middle', class: 'mystery', fill: '#fff' }, art);
+    q.textContent = '?';
+  }
   return { art, halo };
 }
 

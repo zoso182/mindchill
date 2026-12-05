@@ -52,6 +52,8 @@ export interface Difficulty {
   tangle: number;
   /** Proporción de vehículos en diagonal. */
   diagonal: number;
+  /** Proporción de vehículos bloqueados que empiezan ocultos (sin ver su color). */
+  hidden: number;
 }
 
 /**
@@ -60,14 +62,35 @@ export interface Difficulty {
  * que nunca quede todo tan pequeño que cueste tocar.
  */
 export const DIFFICULTIES: readonly Difficulty[] = [
-  { id: 'super-facil', name: 'Súper fácil', stars: 1, fire: false, colors: 4, slots: 7, vehicles: [10, 14], tangle: 0.15, diagonal: 0 },
-  { id: 'facil', name: 'Fácil', stars: 2, fire: false, colors: 5, slots: 7, vehicles: [14, 20], tangle: 0.3, diagonal: 0 },
-  { id: 'medio', name: 'Medio', stars: 3, fire: false, colors: 6, slots: 6, vehicles: [20, 28], tangle: 0.45, diagonal: 0 },
-  { id: 'avanzado', name: 'Avanzado', stars: 4, fire: false, colors: 8, slots: 6, vehicles: [26, 34], tangle: 0.6, diagonal: 0.15 },
-  { id: 'dificil', name: 'Difícil', stars: 5, fire: false, colors: 10, slots: 5, vehicles: [28, 36], tangle: 0.75, diagonal: 0.25 },
-  { id: 'goat', name: 'GOAT', stars: 5, fire: true, colors: 12, slots: 5, vehicles: [32, 40], tangle: 0.9, diagonal: 0.35 },
+  { id: 'super-facil', name: 'Súper fácil', stars: 1, fire: false, colors: 4, slots: 7, vehicles: [10, 14], tangle: 0.15, diagonal: 0, hidden: 0 },
+  { id: 'facil', name: 'Fácil', stars: 2, fire: false, colors: 5, slots: 7, vehicles: [14, 20], tangle: 0.3, diagonal: 0, hidden: 0 },
+  { id: 'medio', name: 'Medio', stars: 3, fire: false, colors: 6, slots: 6, vehicles: [20, 28], tangle: 0.45, diagonal: 0, hidden: 0 },
+  { id: 'avanzado', name: 'Avanzado', stars: 4, fire: false, colors: 8, slots: 6, vehicles: [26, 34], tangle: 0.6, diagonal: 0.15, hidden: 0.15 },
+  { id: 'dificil', name: 'Difícil', stars: 5, fire: false, colors: 10, slots: 5, vehicles: [28, 36], tangle: 0.75, diagonal: 0.25, hidden: 0.3 },
+  { id: 'goat', name: 'GOAT', stars: 5, fire: true, colors: 12, slots: 5, vehicles: [32, 40], tangle: 0.9, diagonal: 0.35, hidden: 0.45 },
 ];
 
 /** Ambientes disponibles; cada nivel toca uno al azar, de día o de noche. */
-export const SCENERIES = ['calle', 'muelle', 'plaza'] as const;
+export const SCENERIES = ['calle', 'muelle', 'plaza', 'aeropuerto', 'terminal', 'estadio', 'mall', 'barrio', 'callejon'] as const;
 export type SceneryId = (typeof SCENERIES)[number];
+
+/**
+ * Niveles especiales: de vez en cuando un nivel cambia una regla del
+ * generador para sorprender.
+ */
+export const SPECIALS = {
+  lleno: { name: 'Aparcamiento lleno', description: 'No cabe ni un coche más.' },
+  diagonal: { name: 'Todo en diagonal', description: 'Todos aparcaron torcidos.' },
+  grandes: { name: 'Solo grandes', description: 'Hoy solo vienen vans y buses.' },
+  misterio: { name: 'Misterio', description: 'Los coches tapados no muestran su color.' },
+} as const;
+export type SpecialId = keyof typeof SPECIALS;
+
+/** Poderes: se empieza con 10 de cada uno y se gana uno de cada al superar un nivel nuevo. */
+export const POWERS = {
+  hueco: { name: 'Hueco extra', short: 'Hueco', description: 'Un hueco de espera más en este nivel.' },
+  vip: { name: 'VIP', short: 'VIP', description: 'Elige un coche: sale primero y se lleva a los de su color más cercanos de la fila.' },
+  ordenar: { name: 'Ordenar', short: 'Ordenar', description: 'Reparte los colores para que los coches libres sean los que la fila necesita ya.' },
+} as const;
+export type PowerId = keyof typeof POWERS;
+export const STARTING_POWERS = 10;

@@ -1,7 +1,7 @@
 import { createRng, type Rng } from '../../../core/rng';
-import { COLORS, SCENERIES, VEHICLES, type ColorId, type SceneryId, type Difficulty, type VehicleKind } from '../config';
+import { COLORS, SCENERIES, VEHICLES, type ColorId, type SceneryId, type SpecialId, type Difficulty, type VehicleKind } from '../config';
 import { cellsOf, exitBlocker, Occupancy } from './grid';
-import { difficultyFor, levelSeed } from './progression';
+import { difficultyFor, levelSeed, specialFor } from './progression';
 import { DIRS, type Dir, type Level, type Vehicle } from './types';
 
 const STRAIGHT: Dir[] = ['N', 'E', 'S', 'W'];
@@ -22,6 +22,8 @@ export interface GeneratedLevel {
   night: boolean;
   /** Ambiente (calle, muelle, plaza…), al azar. */
   scenery: SceneryId;
+  /** Nivel especial, si lo es. */
+  special: SpecialId | null;
 }
 
 /**
@@ -35,6 +37,9 @@ export interface GeneratedLevel {
  */
 export function generateLevel(number: number): GeneratedLevel {
   const difficulty = difficultyFor(number);
+  const special = specialFor(number);
+  const rules = withSpecial(difficulty, special);
+  const density = special === 'lleno' ? 0.62 : DENSITY;
   const [minV, maxV] = difficulty.vehicles;
   const palette = COLORS.slice(0, difficulty.colors).map((c) => c.id);
   // A veces el azar encaja pocos vehículos: se reintenta con otra semilla
@@ -43,34 +48,57 @@ export function generateLevel(number: number): GeneratedLevel {
   let placed: Vehicle[] = [];
   let cols = 0;
   let rows = 0;
-  for (let attempt = 0; attempt < 8 && placed.length < minV; attempt++) {
-    rng = createRng(levelSeed(number) + attempt * 7919);
-    const target = minV + rng.int(maxV - minV + 1);
-    const cells = Math.ceil((target * 2.15) / DENSITY);
-    cols = Math.max(5, Math.round(Math.sqrt(cells * LOT_ASPECT)));
-    rows = Math.max(6, Math.ceil(cells / cols));
-    placed = place(rng, difficulty, cols, rows, target, palette);
+  // En "Aparcamiento lleno" se prueban todos los intentos y se queda el más lleno.
+  for (let attempt = 0; attempt < 8 && (special === 'lleno' || placed.length < minV); attempt++) {
+    const r = createRng(levelSeed(number) + attempt * 7919);
+    const target = Math.round((minV + r.int(maxV - minV + 1)) * (special === 'lleno' ? 1.7 : 1));
+    const cells = Math.ceil((target * (special === 'grandes' ? 2.4 : 2.15)) / density);
+    const c = Math.max(5, Math.round(Math.sqrt(cells * LOT_ASPECT)));
+    const w = Math.max(6, Math.ceil(cells / c));
+    const result = place(r, rules, c, w, target, palette, special === 'grandes');
+    if (result.length <= placed.length) continue;
+    [rng, placed, cols, rows] = [r, result, c, w];
   }
   const plan = placed.map((v) => v.id).reverse();
   const byId = new Map(placed.map((v) => [v.id, v]));
   const queue = buildQueue(rng, plan.map((id) => byId.get(id)!), windowFor(difficulty));
+  hide(rng, placed, cols, rows, special === 'misterio' ? 1 : difficulty.hidden);
 
   return {
     number,
     difficulty,
     level: { cols, rows, slots: difficulty.slots, vehicles: placed, queue, difficulty: difficulty.id },
     plan,
-    ...look(number),
+    special,
+    ...levelLook(number),
   };
 }
 
-/** Semilla aparte: cambiar el generador no cambia el aspecto de un nivel. */
-function look(number: number): { night: boolean; scenery: SceneryId } {
+/** Reglas del generador ajustadas para un nivel especial. */
+function withSpecial(d: Difficulty, special: SpecialId | null): Difficulty {
+  if (special === 'diagonal') return { ...d, diagonal: 1 };
+  return d;
+}
+
+/**
+ * Oculta una parte de los vehículos que empiezan bloqueados: no se ve su
+ * color hasta que nada los bloquea. (Los que ya pueden salir nunca se ocultan.)
+ */
+function hide(rng: Rng, vehicles: Vehicle[], cols: number, rows: number, share: number): void {
+  if (share <= 0) return;
+  const occ = new Occupancy(cols, rows, vehicles);
+  for (const v of vehicles) {
+    if (exitBlocker(occ, v) !== null && rng.next() < share) v.hidden = true;
+  }
+}
+
+/** Aspecto de un nivel (ambiente, día o noche), sin generarlo entero. Semilla aparte. */
+export function levelLook(number: number): { night: boolean; scenery: SceneryId } {
   const rng = createRng(levelSeed(number) ^ 0x5bd1e995);
   return { night: rng.next() < 0.5, scenery: rng.pick(SCENERIES) };
 }
 
-function place(rng: Rng, d: Difficulty, cols: number, rows: number, target: number, palette: ColorId[]): Vehicle[] {
+function place(rng: Rng, d: Difficulty, cols: number, rows: number, target: number, palette: ColorId[], bigOnly = false): Vehicle[] {
   const vehicles: Vehicle[] = [];
   const occ = new Occupancy(cols, rows, []);
   const counts = new Map<ColorId, number>();
@@ -81,7 +109,7 @@ function place(rng: Rng, d: Difficulty, cols: number, rows: number, target: numb
   const maxTries = target * 400;
   let tries = 0;
   while (vehicles.length < target && tries < maxTries) {
-    const kind = pickKind(rng, d);
+    const kind = pickKind(rng, d, bigOnly);
     const dir = rng.next() < d.diagonal ? rng.pick(DIAGONAL) : rng.pick(STRAIGHT);
     // Repartir colores de forma pareja: el menos usado tiene prioridad.
     // (Se baraja antes y luego se ordena sin azar: así el resultado no
@@ -110,8 +138,9 @@ function place(rng: Rng, d: Difficulty, cols: number, rows: number, target: numb
   return vehicles;
 }
 
-function pickKind(rng: Rng, d: Difficulty): VehicleKind {
+function pickKind(rng: Rng, d: Difficulty, bigOnly: boolean): VehicleKind {
   const r = rng.next();
+  if (bigOnly) return r < 0.4 ? 'bus' : 'van';
   const busShare = 0.1 + d.tangle * 0.15;
   if (r < busShare) return 'bus';
   if (r < busShare + 0.35) return 'van';

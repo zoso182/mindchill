@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '../../../core/rng';
 import { DIFFICULTIES, type ColorId, type VehicleKind } from '../config';
-import { createState, movableVehicles, tap } from './engine';
+import { createState, movableVehicles, sortColors, tap } from './engine';
 import { cellsOf, exitBlocker, Occupancy } from './grid';
 import { balancedQueue, seatsByColor, validateLevel } from './level';
 import { difficultyFor, levelSeed } from './progression';
@@ -224,28 +224,58 @@ describe('progresión', () => {
   });
 });
 
-describe('ayudas', () => {
-  it('un hueco más se mantiene al deshacer y se quita al reiniciar', async () => {
-    const { Session } = await import('./session');
-    const level = {
-      cols: 3,
-      rows: 3,
-      slots: 1,
-      vehicles: [car('a', 'auto', 'coral', 0, 0, 'N'), car('b', 'auto', 'azul', 2, 0, 'N')],
-      queue: ['azul', 'azul', 'azul', 'azul', 'coral', 'coral', 'coral', 'coral'] as ColorId[],
-    };
-    const s = new Session(level);
+describe('poderes', () => {
+  const lvl = (): Level => ({
+    cols: 3,
+    rows: 4,
+    slots: 1,
+    vehicles: [car('a', 'auto', 'coral', 0, 0, 'N'), car('b', 'auto', 'azul', 1, 0, 'N'), car('c', 'auto', 'verde', 1, 3, 'N')],
+    queue: [...repeat('azul', 4), ...repeat('verde', 4), ...repeat('coral', 4)],
+  });
+
+  it('hueco extra: se añade y deshacer lo devuelve', () => {
+    const s = new Session(lvl());
     s.tap('a');
     expect(s.state.status).toBe('lost');
     s.addSlot();
     expect(s.state.status).toBe('playing');
     expect(s.state.slots).toHaveLength(2);
-    s.undo();
-    expect(s.state.slots).toHaveLength(2);
-    s.restart();
+    expect(s.undo()).toEqual({ power: 'hueco' });
     expect(s.state.slots).toHaveLength(1);
   });
 
+  it('VIP: sale aunque esté bloqueado y se lleva a los de su color', () => {
+    const s = new Session(lvl());
+    // "c" (verde) está bloqueado por "b".
+    expect(new Session(lvl()).tap('c').type).toBe('blocked');
+    const r = s.vip('c')!;
+    expect(r.taken).toEqual([4, 5, 6, 7]);
+    expect(s.state.lot.map((v) => v.id)).toEqual(['a', 'b']);
+    expect(s.state.queue).toEqual([...repeat('azul', 4), ...repeat('coral', 4)]);
+    expect(s.usedPowers).toBe(true);
+    expect(s.moves).toBe(0);
+  });
+
+  it('ordenar: los libres reciben los colores que se necesitan antes, sin cambiar asientos', () => {
+    const level = lvl();
+    level.queue = [...repeat('verde', 4), ...repeat('azul', 4), ...repeat('coral', 4)];
+    const before = createState(level);
+    const after = sortColors(before);
+    // Libres: a y b; el primero que hace falta es verde.
+    const free = movableVehicles(after).map((id) => after.lot.find((v) => v.id === id)!.color);
+    expect(free).toContain('verde');
+    expect(seatsByColor(after.lot)).toEqual(seatsByColor(before.lot));
+  });
+
+  it('reiniciar devuelve los poderes usados', () => {
+    const s = new Session(lvl());
+    s.addSlot();
+    s.sortColors();
+    expect(s.restart().sort()).toEqual(['hueco', 'ordenar']);
+  });
+});
+
+describe('ayudas', () => {
   it('cuenta cuánto puede avanzar un vehículo antes de chocar', async () => {
     const { freeSteps } = await import('./grid');
     const a = car('a', 'auto', 'coral', 0, 4, 'N');

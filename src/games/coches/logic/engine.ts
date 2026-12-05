@@ -1,5 +1,7 @@
 import { VEHICLES } from '../config';
 import { exitBlocker, Occupancy } from './grid';
+import type { ColorId } from '../config';
+import type { Vehicle } from './types';
 import type { GameState, Level, Parked, Status, TapOutcome } from './types';
 
 /** Estado inicial de una partida. */
@@ -122,4 +124,83 @@ export function computeStatus(state: GameState): Status {
 export function movableVehicles(state: GameState): string[] {
   const occ = new Occupancy(state.cols, state.rows, state.lot);
   return state.lot.filter((v) => exitBlocker(occ, v) === null).map((v) => v.id);
+}
+
+/**
+ * Poder VIP: el vehículo elegido sale aunque esté bloqueado, sin ocupar
+ * hueco, y se lleva a los primeros pasajeros de su color de la fila (los más
+ * cercanos al frente) hasta llenarse. Luego sigue la subida normal.
+ *
+ * Siempre hay pasajeros suficientes: en cada color, los asientos que quedan
+ * son exactamente los pasajeros que quedan.
+ */
+export function vip(state: GameState, vehicleId: string): { state: GameState; taken: number[] } | null {
+  const vehicle = state.lot.find((v) => v.id === vehicleId);
+  if (state.status !== 'playing' || !vehicle) return null;
+  const capacity = VEHICLES[vehicle.kind].capacity;
+  const taken: number[] = [];
+  state.queue.forEach((c, i) => {
+    if (c === vehicle.color && taken.length < capacity) taken.push(i);
+  });
+  const skip = new Set(taken);
+  const next: GameState = {
+    ...state,
+    lot: state.lot.filter((v) => v.id !== vehicleId),
+    queue: state.queue.filter((_, i) => !skip.has(i)),
+  };
+  return { state: { ...next, status: computeStatus(next) }, taken };
+}
+
+/**
+ * Poder Ordenar: reparte de nuevo los colores entre vehículos del mismo tipo
+ * (así cada color conserva sus asientos). Los vehículos que antes pueden
+ * salir reciben los colores que la fila necesita antes.
+ */
+export function sortColors(state: GameState): GameState {
+  if (state.status !== 'playing' || state.lot.length === 0) return state;
+  // Capas: 0 = puede salir ya, 1 = sale cuando se vaya la capa 0, etc.
+  const layer = new Map<string, number>();
+  let rest = [...state.lot];
+  for (let depth = 0; rest.length; depth++) {
+    const occ = new Occupancy(state.cols, state.rows, rest);
+    const free = rest.filter((v) => exitBlocker(occ, v) === null);
+    if (!free.length) {
+      for (const v of rest) layer.set(v.id, depth);
+      break;
+    }
+    for (const v of free) layer.set(v.id, depth);
+    const gone = new Set(free.map((v) => v.id));
+    rest = rest.filter((v) => !gone.has(v.id));
+  }
+  const order = [...state.lot].sort((a, b) => layer.get(a.id)! - layer.get(b.id)! || a.y - b.y || a.x - b.x);
+
+  // Colores disponibles por tipo y asientos ya cubiertos por color.
+  const pools = new Map<string, ColorId[]>();
+  for (const v of state.lot) pools.set(v.kind, [...(pools.get(v.kind) ?? []), v.color]);
+  const covered = new Map<ColorId, number>();
+  for (const p of state.slots) {
+    if (p) covered.set(p.vehicle.color, (covered.get(p.vehicle.color) ?? 0) + VEHICLES[p.vehicle.kind].capacity - p.filled);
+  }
+  /** Posición en la fila del primer pasajero de este color que aún no tiene asiento. */
+  const nextNeed = (color: ColorId): number => {
+    let skip = covered.get(color) ?? 0;
+    for (let i = 0; i < state.queue.length; i++) {
+      if (state.queue[i] !== color) continue;
+      if (skip === 0) return i;
+      skip--;
+    }
+    return Infinity;
+  };
+  const recolor = new Map<string, ColorId>();
+  for (const v of order) {
+    const pool = pools.get(v.kind)!;
+    let best = 0;
+    for (let i = 1; i < pool.length; i++) if (nextNeed(pool[i]) < nextNeed(pool[best])) best = i;
+    const color = pool.splice(best, 1)[0];
+    recolor.set(v.id, color);
+    covered.set(color, (covered.get(color) ?? 0) + VEHICLES[v.kind].capacity);
+  }
+  const lot: Vehicle[] = state.lot.map((v) => ({ ...v, color: recolor.get(v.id)! }));
+  const next = { ...state, lot };
+  return { ...next, status: computeStatus(next) };
 }
