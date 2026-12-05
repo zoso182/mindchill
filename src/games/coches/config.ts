@@ -6,10 +6,11 @@
 export type VehicleKind = 'auto' | 'van' | 'bus';
 
 /** Capacidades en múltiplos de 4: así los pasajeros llegan en bloques que encajan. */
-export const VEHICLES: Record<VehicleKind, { name: string; capacity: number }> = {
-  auto: { name: 'Auto descapotable', capacity: 4 },
-  van: { name: 'Van', capacity: 8 },
-  bus: { name: 'Bus', capacity: 16 },
+/** `length` es lo que ocupa en el aparcamiento, en celdas (el bus mide 1/3 más que la van). */
+export const VEHICLES: Record<VehicleKind, { name: string; capacity: number; length: number }> = {
+  auto: { name: 'Auto descapotable', capacity: 4, length: 2 },
+  van: { name: 'Van', capacity: 8, length: 3 },
+  bus: { name: 'Bus', capacity: 16, length: 4 },
 };
 
 /** 12 colores, en el orden en que se van sumando al subir la dificultad. */
@@ -27,6 +28,8 @@ export const COLORS = [
   { id: 'turquesa', name: 'Turquesa', hex: '#00B8B0' },
   { id: 'grafito', name: 'Grafito', hex: '#4A4F5C' },
 ] as const;
+
+export type ColorId = (typeof COLORS)[number]['id'];
 
 export type DifficultyId = 'super-facil' | 'facil' | 'medio' | 'avanzado' | 'dificil' | 'goat';
 
