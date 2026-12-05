@@ -50,7 +50,8 @@ export function generateLevel(number: number): GeneratedLevel {
     difficulty,
     level: { cols, rows, slots: difficulty.slots, vehicles: placed, queue, difficulty: difficulty.id },
     plan,
-    night: rng.next() < 0.5,
+    // Semilla aparte: cambiar el generador no cambia si un nivel es de día o de noche.
+    night: createRng(levelSeed(number) ^ 0x5bd1e995).next() < 0.5,
   };
 }
 
@@ -63,7 +64,9 @@ function place(rng: Rng, d: Difficulty, cols: number, rows: number, target: numb
     const kind = pickKind(rng, d);
     const dir = rng.next() < d.diagonal ? rng.pick(DIAGONAL) : rng.pick(STRAIGHT);
     // Repartir colores de forma pareja: el menos usado tiene prioridad.
-    const color = [...palette].sort((a, b) => (counts.get(a) ?? 0) - (counts.get(b) ?? 0) || rng.next() - 0.5)[0];
+    // (Se baraja antes y luego se ordena sin azar: así el resultado no
+    // depende de cómo ordena cada navegador.)
+    const color = rng.shuffle(palette).sort((a, b) => (counts.get(a) ?? 0) - (counts.get(b) ?? 0))[0];
     const v: Vehicle = { id: `v${vehicles.length + 1}`, kind, color, x: rng.int(cols), y: rng.int(rows), dir };
     if (!fits(v, occ)) continue;
     vehicles.push(v);

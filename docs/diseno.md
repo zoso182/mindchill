@@ -144,11 +144,22 @@ src/
     registry.ts        Lista de puzzles
     coches/
       config.ts        Vehículos, colores y dificultades
-      index.ts         Pantalla del puzzle
+      index.ts         Monta la pantalla del puzzle
+      logic/           Reglas puras, con pruebas
+        engine.ts      Mover, aparcar, subir pasajeros, ganar y perder
+        generator.ts   Crea niveles con solución garantizada
+        hint.ts        Pistas
+        session.ts     Partida en curso: deshacer y reiniciar
+      ui/              Dibujo y animación (SVG)
+        scene.ts       Escena: aparcamiento, huecos y fila
+        screen.ts      Pantalla de juego, botones y ventanas
+        feedback.ts    Sonidos y vibración
 ```
 
 - **Las reglas van separadas del dibujo.** La lógica de cada puzzle es código puro con pruebas automáticas (Vitest); la parte visual solo la muestra.
 - **Niveles como datos.** El generador produce un nivel a partir de una semilla y una dificultad. La misma semilla genera siempre el mismo nivel.
+- **Generador al revés.** Se colocan vehículos uno a uno y solo se acepta uno si puede salir con los que ya están. Sacándolos en el orden inverso siempre se gana, y la fila de pasajeros se arma siguiendo ese orden, sin pasarse nunca de los huecos. Por eso todo nivel tiene solución.
+- **Pistas.** Si vas por el camino del generador, la pista es el siguiente paso de ese camino. Si te desvías, se busca el color que la fila necesita y qué vehículo lo está tapando.
 - **Publicación.** Cada cambio que entra en `main` se prueba, se compila y se publica solo en GitHub Pages.
 
 ## 5. Fases
@@ -157,9 +168,9 @@ src/
 |---|---|---|
 | 0 | Diseño, base del proyecto como PWA y publicación automática | ✅ |
 | 1 | Lógica de Coches: modelo, salida de vehículos, huecos, subida de pasajeros, ganar y perder, deshacer; con pruebas | ✅ |
-| 2 | Prototipo jugable: dibujo, toques, animaciones básicas, 10 niveles a mano | Siguiente |
-| 3 | Generador y solucionador: niveles infinitos por dificultad | |
-| 4 | Pulido: ambientes día y noche, sonidos y vibración, pistas, progreso, pantalla de inicio de nivel | |
+| 2 | Prototipo jugable: generador de niveles infinitos con solución garantizada, dibujo, toques, animaciones, pistas, deshacer, inicio de nivel, día y noche (Calle), sonidos y vibración | ✅ en revisión |
+| 3 | Ajuste fino: dificultad, ritmo de las animaciones, lo que salga de probarlo en el iPhone | Siguiente |
+| 4 | Pulido: ambientes Muelle y Plaza (y los nuevos), progreso, sonidos más trabajados | |
 | 5 | Más ambientes y segundo puzzle de la colección | |
 
 ## 6. Decisiones tomadas
