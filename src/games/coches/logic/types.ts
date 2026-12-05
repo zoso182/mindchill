@@ -1,0 +1,68 @@
+import type { ColorId, DifficultyId, VehicleKind } from '../config';
+
+/** Las 8 direcciones a las que puede apuntar un vehículo (y crece hacia abajo). */
+export type Dir = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW';
+
+export const DIRS: Record<Dir, readonly [dx: number, dy: number]> = {
+  N: [0, -1],
+  NE: [1, -1],
+  E: [1, 0],
+  SE: [1, 1],
+  S: [0, 1],
+  SW: [-1, 1],
+  W: [-1, 0],
+  NW: [-1, -1],
+};
+
+/**
+ * Un vehículo en el aparcamiento.
+ * (x, y) es la celda del frente; el resto del cuerpo se extiende hacia atrás.
+ */
+export interface Vehicle {
+  id: string;
+  kind: VehicleKind;
+  color: ColorId;
+  x: number;
+  y: number;
+  dir: Dir;
+}
+
+/** Un nivel completo, listo para jugar. */
+export interface Level {
+  cols: number;
+  rows: number;
+  /** Número de huecos de espera. */
+  slots: number;
+  vehicles: Vehicle[];
+  /** Colores de la fila de pasajeros; el primero es quien sube primero. */
+  queue: ColorId[];
+  difficulty?: DifficultyId;
+}
+
+/** Vehículo esperando en un hueco. */
+export interface Parked {
+  vehicle: Vehicle;
+  filled: number;
+  /** Orden de llegada: los primeros en llegar se llenan primero. */
+  arrival: number;
+}
+
+export type Status = 'playing' | 'won' | 'lost';
+
+/** Foto completa de una partida. Nunca se modifica: cada jugada crea una nueva. */
+export interface GameState {
+  cols: number;
+  rows: number;
+  lot: Vehicle[];
+  slots: (Parked | null)[];
+  queue: ColorId[];
+  arrivals: number;
+  status: Status;
+}
+
+/** Qué pasó al tocar un vehículo (para animaciones y sonidos). */
+export type TapOutcome =
+  | { type: 'moved'; vehicleId: string; slot: number; boarded: number; departed: string[] }
+  | { type: 'blocked'; vehicleId: string; blockerId: string }
+  | { type: 'no-slot'; vehicleId: string }
+  | { type: 'ignored' };

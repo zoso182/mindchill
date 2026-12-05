@@ -44,6 +44,15 @@ Las capacidades son múltiplos de 4 para que los pasajeros lleguen en bloques qu
 
 **Regla de equilibrio:** en cada nivel, el número de pasajeros de cada color es exactamente igual a la suma de asientos de los vehículos de ese color. Por eso todo nivel generado puede vaciarse.
 
+### 2.3.1 Modelo interno
+
+- El aparcamiento es una **cuadrícula**. En celdas, el auto mide 2, la van 3 y el bus 4.
+- Cada vehículo guarda la celda de su frente y una de **8 direcciones** (N, NE, E, SE, S, SO, O, NO). El cuerpo se extiende hacia atrás.
+- **Salir:** el vehículo avanza celda a celda en su dirección. Si encuentra otro vehículo, ese es el que lo bloquea. En diagonal tampoco puede colarse entre las dos mitades de otro vehículo en diagonal.
+- **Subir:** la primera persona de la fila sube al vehículo de su color que llegó antes a los huecos. Se repite mientras se pueda.
+- **Perder:** no queda ninguna jugada útil. Puede ser porque los huecos están llenos y nadie puede subir, o porque ningún vehículo puede salir.
+- El código está en `src/games/coches/logic/`, con sus pruebas en `logic.test.ts`.
+
 ### 2.4 Dificultad
 
 La dificultad combina cuatro palancas: **colores, huecos, enredo y diagonales**. También cambia cuánta gente se ve en la fila.
@@ -147,8 +156,8 @@ src/
 | Fase | Contenido | Estado |
 |---|---|---|
 | 0 | Diseño, base del proyecto como PWA y publicación automática | ✅ |
-| 1 | Lógica de Coches: modelo, salida de vehículos, huecos, subida de pasajeros, ganar y perder, deshacer; con pruebas | Siguiente |
-| 2 | Prototipo jugable: dibujo, toques, animaciones básicas, 10 niveles a mano | |
+| 1 | Lógica de Coches: modelo, salida de vehículos, huecos, subida de pasajeros, ganar y perder, deshacer; con pruebas | ✅ |
+| 2 | Prototipo jugable: dibujo, toques, animaciones básicas, 10 niveles a mano | Siguiente |
 | 3 | Generador y solucionador: niveles infinitos por dificultad | |
 | 4 | Pulido: ambientes día y noche, sonidos y vibración, pistas, progreso, pantalla de inicio de nivel | |
 | 5 | Más ambientes y segundo puzzle de la colección | |
