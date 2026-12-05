@@ -28,25 +28,27 @@ Propuestas visuales: [MindChill · Propuestas visuales](https://claude.ai/artifa
 |---|---|---|
 | Auto descapotable | 4 | El más corto; asientos a la vista |
 | Van | 8 | Más ancha; barras en el techo |
-| Bus | 16 | 1/3 más largo que la van; espejos y ventanas laterales |
+| Bus | 16 | El más largo; espejos y ventanas laterales |
 
 Las capacidades son múltiplos de 4 para que los pasajeros lleguen en bloques que encajen.
+
+Los dibujos **nunca se estiran** para llenar celdas: mantienen sus proporciones y, si sobra espacio, queda libre. Prima que se vean bien sobre la medida exacta.
 
 ### 2.3 Reglas
 
 1. Tocas un vehículo. Sale **en línea recta en la dirección de su flecha**.
-2. Si algo bloquea su camino, no sale. Hace un pequeño amago y vuelve a su sitio, sin castigo.
-3. Si sale, va al primer hueco de espera libre.
+2. Si algo bloquea su camino, no sale: avanza hasta donde choca, rebota y vuelve a su sitio, sin castigo.
+3. Si sale, va al primer hueco de espera libre dando la vuelta por los carriles del aparcamiento, como si alguien lo condujera.
 4. La primera persona de la fila sube al vehículo de su color que esté esperando. Se llenan en orden de llegada y se repite mientras la primera persona tenga vehículo.
-5. Un vehículo lleno se va y libera su hueco.
+5. Un vehículo lleno retrocede, gira y se va por la calle, y libera su hueco.
 6. **Ganas** cuando el aparcamiento y la fila quedan vacíos.
-7. **Pierdes** si todos los huecos están ocupados y la primera persona de la fila no tiene vehículo de su color. Puedes deshacer o reiniciar al instante.
+7. **Pierdes** si todos los huecos están ocupados y la primera persona de la fila no tiene vehículo de su color. Puedes desbloquear un hueco más (hasta 8), deshacer o reintentar.
 
 **Regla de equilibrio:** en cada nivel, el número de pasajeros de cada color es exactamente igual a la suma de asientos de los vehículos de ese color. Por eso todo nivel generado puede vaciarse.
 
 ### 2.3.1 Modelo interno
 
-- El aparcamiento es una **cuadrícula**. En celdas, el auto mide 2, la van 3 y el bus 4.
+- El aparcamiento es una **cuadrícula**. En celdas, el auto y la van miden 2 y el bus 3.
 - Cada vehículo guarda la celda de su frente y una de **8 direcciones** (N, NE, E, SE, S, SO, O, NO). El cuerpo se extiende hacia atrás.
 - **Salir:** el vehículo avanza celda a celda en su dirección. Si encuentra otro vehículo, ese es el que lo bloquea. En diagonal tampoco puede colarse entre las dos mitades de otro vehículo en diagonal.
 - **Subir:** la primera persona de la fila sube al vehículo de su color que llegó antes a los huecos. Se repite mientras se pueda.
@@ -55,20 +57,20 @@ Las capacidades son múltiplos de 4 para que los pasajeros lleguen en bloques qu
 
 ### 2.4 Dificultad
 
-La dificultad combina cuatro palancas: **colores, huecos, enredo y diagonales**. También cambia cuánta gente se ve en la fila.
+La dificultad combina cuatro palancas: **colores, huecos, enredo y diagonales**. La cantidad de vehículos crece poco: la dificultad sale de **quién tapa a quién**, no de llenar la pantalla. Así nunca queda todo tan pequeño que cueste tocar.
 
-| Nivel | Estrellas | Colores | Huecos | Vehículos | Enredo | Diagonales | Fila visible |
-|---|---|---|---|---|---|---|---|
-| Súper fácil | ★ | 4 | 7 | 12–18 | muy bajo | no | ~30 |
-| Fácil | ★★ | 5 | 7 | 18–28 | bajo | no | ~36 |
-| Medio | ★★★ | 6 | 6 | 28–45 | medio | no | ~44 |
-| Avanzado | ★★★★ | 8 | 6 | 45–65 | medio-alto | algunas | ~52 |
-| Difícil | ★★★★★ | 10 | 5 | 65–90 | alto | bloques | ~60 |
-| GOAT | ★★★★★ 🔥 | 12 | 5 | 90–120 | muy alto | muchas | ~70 |
+| Nivel | Estrellas | Colores | Huecos | Vehículos | Enredo | Diagonales |
+|---|---|---|---|---|---|---|
+| Súper fácil | ★ | 4 | 7 | 10–14 | muy bajo | no |
+| Fácil | ★★ | 5 | 7 | 14–20 | bajo | no |
+| Medio | ★★★ | 6 | 6 | 20–28 | medio | no |
+| Avanzado | ★★★★ | 8 | 6 | 26–34 | medio-alto | algunas |
+| Difícil | ★★★★★ | 10 | 5 | 28–36 | alto | bastantes |
+| GOAT | ★★★★★ 🔥 | 12 | 5 | 32–40 | muy alto | muchas |
 
 - El total de pasajeros sale de la suma de asientos, así que crece con la dificultad.
-- Cuando hay mucha gente, la fila da más de una vuelta (por ejemplo, alrededor de la fuente de la plaza).
-- **Enredo:** proporción de vehículos que bloquean a otros. El generador lo mide y lo ajusta.
+- La fila sale por una puerta (mercado, ferry, edificio), zigzaguea por la acera y termina en una rama de 3 o 4 personas mirando al aparcamiento. Si no cabe toda, se ve "+N" junto a la puerta.
+- **Enredo:** al colocar cada vehículo, el generador prueba varios sitios y, cuanto más enredo pide la dificultad, más prefiere los que tapan la salida de otros.
 - Todos estos valores son de partida y están en `src/games/coches/config.ts`. Se ajustarán jugando.
 
 ### 2.5 Ayudas (siempre gratis)
@@ -80,14 +82,15 @@ La dificultad combina cuatro palancas: **colores, huecos, enredo y diagonales**.
 ### 2.6 Pantallas
 
 1. **Menú de la colección.** Una tarjeta por puzzle.
-2. **Inicio de nivel.** Número de nivel, dificultad con estrellas (GOAT con fuego), colores del nivel, número de vehículos y de huecos, y botón Jugar.
+2. **Inicio de nivel.** Ambiente, número de nivel, estrellas de su dificultad (solo las que tiene; GOAT con fuego), nombre de la dificultad y botón Jugar.
 3. **Juego.**
    - Arriba: el ambiente y la fila de pasajeros.
-   - Debajo: los huecos de espera en diagonal, cada uno con su contador (por ejemplo, 5/8).
-   - Después: el aparcamiento.
+   - Debajo: los huecos de espera en diagonal, cada uno con su contador (por ejemplo, 5/8), y el carril de llegada.
+   - Después: el aparcamiento, rodeado de carriles. Ocupa todo el alto que sobra en la pantalla.
    - Abajo del todo: Deshacer, Pista y Reiniciar.
    - Indicador de personas restantes.
-4. **Fin de nivel.** Mensaje de victoria con el tiempo. Si pierdes, opciones para deshacer o reintentar.
+4. **Fin de nivel.** Victoria con tiempo y jugadas; se guarda el récord de cada nivel (base para una futura pantalla de niveles y récords). Si pierdes: desbloquear un hueco más, deshacer o reintentar.
+5. **Reiniciar** pide confirmación.
 
 ## 3. Sistema visual
 
@@ -111,7 +114,7 @@ La dificultad combina cuatro palancas: **colores, huecos, enredo y diagonales**.
 | 12 | Grafito | `#4A4F5C` | GOAT |
 
 - **Pasajeros:** vistos desde arriba, con hombros, cabeza y manos hacia delante, de un solo color. La cabeza va un tono más oscuro y cada persona mira hacia donde avanza la fila.
-- **Tamaños:** vehículos pequeños (aprox. auto 17×31, van 19×40, bus 19×53 px) y personas de unos 13 px. Así caben más piezas en los niveles difíciles.
+- **Tamaños:** los vehículos se dibujan siempre con sus proporciones; la celda del aparcamiento tiene un tamaño máximo, así en niveles fáciles queda más espacio libre. Personas de unos 16 px.
 
 ### 3.1 Ambientes
 
@@ -119,9 +122,9 @@ Cada ambiente es un "fondo" independiente con versión **de día y de noche**, q
 
 | Ambiente | Estado |
 |---|---|
-| Calle de ciudad | Diseñado |
-| Muelle | Diseñado |
-| Plaza | Diseñado |
+| Calle de ciudad (la gente sale del mercado) | En el juego |
+| Muelle (la gente baja del ferry) | En el juego |
+| Plaza (la gente sale del edificio del reloj) | En el juego |
 | Aeropuerto | Pendiente |
 | Callejón | Pendiente |
 | Barrio fino | Pendiente |
@@ -151,7 +154,10 @@ src/
         hint.ts        Pistas
         session.ts     Partida en curso: deshacer y reiniciar
       ui/              Dibujo y animación (SVG)
-        scene.ts       Escena: aparcamiento, huecos y fila
+        layout.ts      Medidas de la escena (el alto se adapta a la pantalla)
+        environments.ts Ambientes: Calle, Muelle y Plaza, de día y de noche
+        route.ts       Recorridos suaves de vehículos y personas
+        scene.ts       Escena: aparcamiento, huecos, fila y animaciones
         screen.ts      Pantalla de juego, botones y ventanas
         feedback.ts    Sonidos y vibración
 ```
@@ -168,14 +174,15 @@ src/
 |---|---|---|
 | 0 | Diseño, base del proyecto como PWA y publicación automática | ✅ |
 | 1 | Lógica de Coches: modelo, salida de vehículos, huecos, subida de pasajeros, ganar y perder, deshacer; con pruebas | ✅ |
-| 2 | Prototipo jugable: generador de niveles infinitos con solución garantizada, dibujo, toques, animaciones, pistas, deshacer, inicio de nivel, día y noche (Calle), sonidos y vibración | ✅ en revisión |
-| 3 | Ajuste fino: dificultad, ritmo de las animaciones, lo que salga de probarlo en el iPhone | Siguiente |
-| 4 | Pulido: ambientes Muelle y Plaza (y los nuevos), progreso, sonidos más trabajados | |
+| 2 | Prototipo jugable: generador de niveles infinitos con solución garantizada, dibujo, toques, animaciones, pistas, deshacer, inicio de nivel, día y noche (Calle), sonidos y vibración | ✅ |
+| 3 | Ajustes tras probarlo en el iPhone: rutas por los carriles, retroceso al salir, choque real, proporciones, escala, tres ambientes, fila con rama, hueco extra, confirmar reinicio, récords guardados | ✅ en revisión |
+| 4 | Pantalla de niveles y récords, más ambientes, sonidos más trabajados, poderes | Siguiente |
 | 5 | Más ambientes y segundo puzzle de la colección | |
 
 ## 6. Decisiones tomadas
 
 - **Progresión:** niveles en orden (1, 2, 3…) con la dificultad de cada uno **al azar**, sin patrón fijo, para que sorprenda. La semilla del nivel decide su dificultad, así que el "Nivel 42" es siempre el mismo.
 - **Huecos:** fijos según la dificultad. Más adelante podrían llegar "poderes" que se desbloquean jugando.
-- **Vehículo bloqueado:** hace un pequeño amago y vuelve a su sitio, sin castigo.
+- **Vehículo bloqueado:** avanza hasta donde choca y vuelve a su sitio, sin castigo.
+- **Huecos llenos:** se puede desbloquear un hueco más, gratis, hasta 8.
 - **Sonidos y vibración suave:** sí, y se pueden desactivar en ajustes.

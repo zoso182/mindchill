@@ -1,5 +1,5 @@
 import { createRng, type Rng } from '../../../core/rng';
-import { COLORS, VEHICLES, type ColorId, type Difficulty, type VehicleKind } from '../config';
+import { COLORS, SCENERIES, VEHICLES, type ColorId, type SceneryId, type Difficulty, type VehicleKind } from '../config';
 import { cellsOf, exitBlocker, Occupancy } from './grid';
 import { difficultyFor, levelSeed } from './progression';
 import { DIRS, type Dir, type Level, type Vehicle } from './types';
@@ -8,7 +8,9 @@ const STRAIGHT: Dir[] = ['N', 'E', 'S', 'W'];
 const DIAGONAL: Dir[] = ['NE', 'SE', 'SW', 'NW'];
 
 /** Proporción ancho/alto de la zona del aparcamiento en pantalla. */
-const LOT_ASPECT = 348 / 428;
+const LOT_ASPECT = 326 / 330;
+/** Parte del aparcamiento ocupada por vehículos (el resto, espacio libre). */
+const DENSITY = 0.55;
 
 export interface GeneratedLevel {
   number: number;
@@ -18,6 +20,8 @@ export interface GeneratedLevel {
   plan: string[];
   /** Día o noche, al azar. */
   night: boolean;
+  /** Ambiente (calle, muelle, plaza…), al azar. */
+  scenery: SceneryId;
 }
 
 /**
@@ -31,16 +35,22 @@ export interface GeneratedLevel {
  */
 export function generateLevel(number: number): GeneratedLevel {
   const difficulty = difficultyFor(number);
-  const rng = createRng(levelSeed(number));
   const [minV, maxV] = difficulty.vehicles;
-  const target = minV + rng.int(maxV - minV + 1);
-
-  const cells = Math.ceil((target * 2.9) / 0.7);
-  const cols = Math.max(5, Math.round(Math.sqrt(cells * LOT_ASPECT)));
-  const rows = Math.max(6, Math.ceil(cells / cols));
-
   const palette = COLORS.slice(0, difficulty.colors).map((c) => c.id);
-  const placed = place(rng, difficulty, cols, rows, target, palette);
+  // A veces el azar encaja pocos vehículos: se reintenta con otra semilla
+  // (siempre las mismas, así el nivel sigue siendo repetible).
+  let rng!: Rng;
+  let placed: Vehicle[] = [];
+  let cols = 0;
+  let rows = 0;
+  for (let attempt = 0; attempt < 8 && placed.length < minV; attempt++) {
+    rng = createRng(levelSeed(number) + attempt * 7919);
+    const target = minV + rng.int(maxV - minV + 1);
+    const cells = Math.ceil((target * 2.15) / DENSITY);
+    cols = Math.max(5, Math.round(Math.sqrt(cells * LOT_ASPECT)));
+    rows = Math.max(6, Math.ceil(cells / cols));
+    placed = place(rng, difficulty, cols, rows, target, palette);
+  }
   const plan = placed.map((v) => v.id).reverse();
   const byId = new Map(placed.map((v) => [v.id, v]));
   const queue = buildQueue(rng, plan.map((id) => byId.get(id)!), windowFor(difficulty));
@@ -50,27 +60,52 @@ export function generateLevel(number: number): GeneratedLevel {
     difficulty,
     level: { cols, rows, slots: difficulty.slots, vehicles: placed, queue, difficulty: difficulty.id },
     plan,
-    // Semilla aparte: cambiar el generador no cambia si un nivel es de día o de noche.
-    night: createRng(levelSeed(number) ^ 0x5bd1e995).next() < 0.5,
+    ...look(number),
   };
+}
+
+/** Semilla aparte: cambiar el generador no cambia el aspecto de un nivel. */
+function look(number: number): { night: boolean; scenery: SceneryId } {
+  const rng = createRng(levelSeed(number) ^ 0x5bd1e995);
+  return { night: rng.next() < 0.5, scenery: rng.pick(SCENERIES) };
 }
 
 function place(rng: Rng, d: Difficulty, cols: number, rows: number, target: number, palette: ColorId[]): Vehicle[] {
   const vehicles: Vehicle[] = [];
   const occ = new Occupancy(cols, rows, []);
   const counts = new Map<ColorId, number>();
-  const maxTries = target * 120;
-  for (let tries = 0; tries < maxTries && vehicles.length < target; tries++) {
+  // Cuántos vehículos colocados querrían salir pasando por cada celda.
+  const rays = new Uint16Array(cols * rows);
+  // Con más enredo se prueban más sitios y se elige el que más caminos tapa.
+  const candidates = 1 + Math.round(d.tangle * 8);
+  const maxTries = target * 400;
+  let tries = 0;
+  while (vehicles.length < target && tries < maxTries) {
     const kind = pickKind(rng, d);
     const dir = rng.next() < d.diagonal ? rng.pick(DIAGONAL) : rng.pick(STRAIGHT);
     // Repartir colores de forma pareja: el menos usado tiene prioridad.
     // (Se baraja antes y luego se ordena sin azar: así el resultado no
     // depende de cómo ordena cada navegador.)
     const color = rng.shuffle(palette).sort((a, b) => (counts.get(a) ?? 0) - (counts.get(b) ?? 0))[0];
-    const v: Vehicle = { id: `v${vehicles.length + 1}`, kind, color, x: rng.int(cols), y: rng.int(rows), dir };
-    if (!fits(v, occ)) continue;
-    vehicles.push(v);
+    let best: Vehicle | null = null;
+    let bestScore = -1;
+    for (let found = 0; found < candidates && tries < maxTries; tries++) {
+      const v: Vehicle = { id: `v${vehicles.length + 1}`, kind, color, x: rng.int(cols), y: rng.int(rows), dir };
+      if (!fits(v, occ)) continue;
+      occ.remove(v);
+      found++;
+      const score = cellsOf(v).reduce((sum, [x, y]) => sum + rays[y * cols + x], 0);
+      if (score > bestScore) {
+        best = v;
+        bestScore = score;
+      }
+    }
+    if (!best) continue;
+    occ.add(best);
+    vehicles.push(best);
     counts.set(color, (counts.get(color) ?? 0) + VEHICLES[kind].capacity);
+    const [dx, dy] = DIRS[best.dir];
+    for (let x = best.x + dx, y = best.y + dy; occ.inside(x, y); x += dx, y += dy) rays[y * cols + x]++;
   }
   return vehicles;
 }

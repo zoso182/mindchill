@@ -6,11 +6,14 @@
 export type VehicleKind = 'auto' | 'van' | 'bus';
 
 /** Capacidades en múltiplos de 4: así los pasajeros llegan en bloques que encajan. */
-/** `length` es lo que ocupa en el aparcamiento, en celdas (el bus mide 1/3 más que la van). */
+/**
+ * `length` es lo que ocupa en el aparcamiento, en celdas. Prima que se vean
+ * bien sobre la medida exacta: el dibujo nunca se estira para llenar celdas.
+ */
 export const VEHICLES: Record<VehicleKind, { name: string; capacity: number; length: number }> = {
   auto: { name: 'Auto descapotable', capacity: 4, length: 2 },
-  van: { name: 'Van', capacity: 8, length: 3 },
-  bus: { name: 'Bus', capacity: 16, length: 4 },
+  van: { name: 'Van', capacity: 8, length: 2 },
+  bus: { name: 'Bus', capacity: 16, length: 3 },
 };
 
 /** 12 colores, en el orden en que se van sumando al subir la dificultad. */
@@ -49,16 +52,22 @@ export interface Difficulty {
   tangle: number;
   /** Proporción de vehículos en diagonal. */
   diagonal: number;
-  /** Personas visibles en la fila. */
-  visibleQueue: number;
 }
 
-/** Valores de partida: se ajustarán jugando. */
+/**
+ * Valores de partida: se ajustarán jugando. La dificultad sale más del enredo
+ * (quién tapa a quién) y de los huecos que de la cantidad de vehículos, para
+ * que nunca quede todo tan pequeño que cueste tocar.
+ */
 export const DIFFICULTIES: readonly Difficulty[] = [
-  { id: 'super-facil', name: 'Súper fácil', stars: 1, fire: false, colors: 4, slots: 7, vehicles: [12, 18], tangle: 0.1, diagonal: 0, visibleQueue: 30 },
-  { id: 'facil', name: 'Fácil', stars: 2, fire: false, colors: 5, slots: 7, vehicles: [18, 28], tangle: 0.25, diagonal: 0, visibleQueue: 36 },
-  { id: 'medio', name: 'Medio', stars: 3, fire: false, colors: 6, slots: 6, vehicles: [28, 45], tangle: 0.4, diagonal: 0, visibleQueue: 44 },
-  { id: 'avanzado', name: 'Avanzado', stars: 4, fire: false, colors: 8, slots: 6, vehicles: [45, 65], tangle: 0.55, diagonal: 0.15, visibleQueue: 52 },
-  { id: 'dificil', name: 'Difícil', stars: 5, fire: false, colors: 10, slots: 5, vehicles: [65, 90], tangle: 0.7, diagonal: 0.35, visibleQueue: 60 },
-  { id: 'goat', name: 'GOAT', stars: 5, fire: true, colors: 12, slots: 5, vehicles: [90, 120], tangle: 0.85, diagonal: 0.6, visibleQueue: 70 },
+  { id: 'super-facil', name: 'Súper fácil', stars: 1, fire: false, colors: 4, slots: 7, vehicles: [10, 14], tangle: 0.15, diagonal: 0 },
+  { id: 'facil', name: 'Fácil', stars: 2, fire: false, colors: 5, slots: 7, vehicles: [14, 20], tangle: 0.3, diagonal: 0 },
+  { id: 'medio', name: 'Medio', stars: 3, fire: false, colors: 6, slots: 6, vehicles: [20, 28], tangle: 0.45, diagonal: 0 },
+  { id: 'avanzado', name: 'Avanzado', stars: 4, fire: false, colors: 8, slots: 6, vehicles: [26, 34], tangle: 0.6, diagonal: 0.15 },
+  { id: 'dificil', name: 'Difícil', stars: 5, fire: false, colors: 10, slots: 5, vehicles: [28, 36], tangle: 0.75, diagonal: 0.25 },
+  { id: 'goat', name: 'GOAT', stars: 5, fire: true, colors: 12, slots: 5, vehicles: [32, 40], tangle: 0.9, diagonal: 0.35 },
 ];
+
+/** Ambientes disponibles; cada nivel toca uno al azar, de día o de noche. */
+export const SCENERIES = ['calle', 'muelle', 'plaza'] as const;
+export type SceneryId = (typeof SCENERIES)[number];

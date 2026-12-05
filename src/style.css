@@ -121,13 +121,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tool-btn:active, .round-btn:active { transform: scale(0.96); }
 .ico { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
 
-.scene .vehicle, .scene .person { transition: transform 0.28s cubic-bezier(0.3, 0.7, 0.3, 1); }
-.scene .vehicle.driving { transition-duration: 0.22s; transition-timing-function: ease-in; }
-.scene .vehicle.leaving { transition: transform 0.6s ease-in; }
-.scene .person.boarding { transition: transform 0.24s ease-in, opacity 0.24s; opacity: 0; }
+.scene .person { transition: transform calc(0.32s / var(--rate, 1)) ease-out; }
 .scene .halo { fill: #ffffff; opacity: 0; }
-.scene .badge { font: 800 9px 'DM Sans Variable', sans-serif; }
+.scene .badge { font: 800 7.5px 'DM Sans Variable', sans-serif; }
 .scene .tail { font: 800 10px 'DM Sans Variable', sans-serif; }
+.scene .sign { font: 800 9px 'DM Sans Variable', sans-serif; letter-spacing: 0.08em; }
 
 .overlay {
   position: absolute;
@@ -153,14 +151,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
   text-align: center;
   animation: pop 0.25s cubic-bezier(0.3, 1.4, 0.5, 1);
 }
-.sheet h2 { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }
+.sheet h2 { margin: 0; font-size: 28px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; }
 .sheet .eyebrow { margin: 0; font-size: 14px; font-weight: 600; color: var(--p-muted); }
 .sheet .tier { margin: -6px 0 0; font-size: 18px; font-weight: 800; }
 .sheet .muted { margin: 0; color: var(--p-muted); font-size: 14px; }
-.sheet .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
-.sheet .chips i { width: 14px; height: 24px; border-radius: 5px; display: block; box-shadow: 1px 2px 0 rgba(0, 0, 0, 0.12); }
-.facts { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.facts.two { grid-template-columns: repeat(2, 1fr); }
+.sheet .record { margin: 0; font-weight: 800; color: #e0a325; }
+.facts { width: 100%; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .facts div { background: rgba(127, 127, 127, 0.1); border-radius: 14px; padding: 10px 6px; display: flex; flex-direction: column; gap: 2px; }
 .facts b { font-size: 22px; }
 .facts span { font-size: 12px; color: var(--p-muted); }

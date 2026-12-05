@@ -67,20 +67,26 @@ export class Feedback {
     osc.stop(t0 + duration + 0.02);
   }
 
-  private buzz(ms: number) {
+  /**
+   * Vibración. En iPhone solo funciona si se llama en el mismo instante del
+   * toque (no después de una espera), por eso la pantalla la pide al soltar el dedo.
+   */
+  haptic(ms = 10) {
     if (!this.settings.haptics) return;
-    if ('vibrate' in navigator) navigator.vibrate(ms);
+    if (typeof navigator.vibrate === 'function') navigator.vibrate(ms);
     else this.hapticLabel.click();
+  }
+
+  private buzz(ms: number) {
+    if (typeof navigator.vibrate === 'function' && this.settings.haptics) navigator.vibrate(ms);
   }
 
   move() {
     this.tone(520, 0.12, { slide: 1.5 });
-    this.buzz(8);
   }
 
   blocked() {
     this.tone(150, 0.16, { type: 'triangle', gain: 0.16, slide: 0.7 });
-    this.buzz(20);
   }
 
   board() {

@@ -1,4 +1,4 @@
-import { createState, tap } from './engine';
+import { addSlot, createState, tap } from './engine';
 import type { GameState, Level, TapOutcome } from './types';
 
 /** Una partida con historial: deshacer ilimitado y reiniciar. */
@@ -17,6 +17,15 @@ export class Session {
       this.state = state;
     }
     return outcome;
+  }
+
+  /**
+   * Un hueco más para el resto de la partida. También se añade al historial,
+   * así deshacer no lo quita. Reiniciar vuelve a los huecos del nivel.
+   */
+  addSlot(): void {
+    this.state = addSlot(this.state);
+    this.history = this.history.map(addSlot);
   }
 
   get canUndo(): boolean {

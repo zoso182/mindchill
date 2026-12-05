@@ -16,6 +16,12 @@ export function createState(level: Level): GameState {
   return { ...state, status: computeStatus(state) };
 }
 
+/** Añade un hueco de espera vacío (ayuda cuando los huecos se llenan). */
+export function addSlot(state: GameState): GameState {
+  const next = { ...state, slots: [...state.slots, null] };
+  return { ...next, status: computeStatus(next) };
+}
+
 /** El jugador toca un vehículo del aparcamiento. */
 export function tap(state: GameState, vehicleId: string): { state: GameState; outcome: TapOutcome } {
   const parked = park(state, vehicleId);
