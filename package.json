@@ -1,0 +1,33 @@
+{
+  "name": "mindchill",
+  "version": "0.1.0",
+  "description": "Puzzles simples para pasar el tiempo",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zoso182/mindchill.git"
+  },
+  "keywords": [],
+  "author": "",
+  "bugs": {
+    "url": "https://github.com/zoso182/mindchill/issues"
+  },
+  "homepage": "https://github.com/zoso182/mindchill#readme",
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.0"
+  },
+  "private": true,
+  "type": "module"
+}
