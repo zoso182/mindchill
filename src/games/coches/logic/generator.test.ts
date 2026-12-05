@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { VEHICLES } from '../config';
+import { createState, tap } from './engine';
+import { generateLevel } from './generator';
+import { hint } from './hint';
+import { validateLevel } from './level';
+import type { GameState } from './types';
+
+/** Juega siguiendo el plan: saca el siguiente vehículo solo cuando hace falta. */
+function playPlan(plan: string[], start: GameState): GameState {
+  let state = start;
+  for (const id of plan) {
+    if (state.status !== 'playing') break;
+    const result = tap(state, id);
+    expect(result.outcome.type, `vehículo ${id}`).toBe('moved');
+    state = result.state;
+  }
+  return state;
+}
+
+/** Juega usando solo las pistas. */
+function playHints(start: GameState, plan?: string[], maxMoves = 500): GameState {
+  let state = start;
+  for (let i = 0; i < maxMoves && state.status === 'playing'; i++) {
+    const id = hint(state, plan);
+    if (!id) break;
+    state = tap(state, id).state;
+  }
+  return state;
+}
+
+describe('generador de niveles', () => {
+  it('siempre genera el mismo nivel para el mismo número', () => {
+    expect(generateLevel(17)).toEqual(generateLevel(17));
+  });
+
+  it('los niveles son válidos y respetan su dificultad', () => {
+    for (let n = 1; n <= 120; n++) {
+      const { level, difficulty } = generateLevel(n);
+      expect(validateLevel(level), `nivel ${n}`).toEqual([]);
+      const colors = new Set(level.vehicles.map((v) => v.color));
+      expect(colors.size, `nivel ${n}`).toBeLessThanOrEqual(difficulty.colors);
+      expect(level.slots).toBe(difficulty.slots);
+      expect(level.vehicles.length, `nivel ${n}`).toBeGreaterThanOrEqual(difficulty.vehicles[0] * 0.8);
+    }
+  });
+
+  it('todos los niveles tienen solución (siguiendo su plan)', () => {
+    for (let n = 1; n <= 300; n++) {
+      const { level, plan } = generateLevel(n);
+      const end = playPlan(plan, createState(level));
+      expect(end.status, `nivel ${n}`).toBe('won');
+    }
+  });
+
+  it('hay vehículos que bloquean a otros (no es trivial)', () => {
+    const { level } = generateLevel(60);
+    const start = createState(level);
+    const blocked = level.vehicles.filter((v) => tap(start, v.id).outcome.type === 'blocked');
+    expect(blocked.length).toBeGreaterThan(0);
+  });
+
+  it('la fila tiene exactamente un pasajero por asiento', () => {
+    const { level } = generateLevel(33);
+    const seats = level.vehicles.reduce((sum, v) => sum + VEHICLES[v.kind].capacity, 0);
+    expect(level.queue).toHaveLength(seats);
+  });
+
+  it('las pistas sin plan resuelven los niveles fáciles', () => {
+    for (let n = 1; n <= 5; n++) expect(playHints(createState(generateLevel(n).level)).status, `nivel ${n}`).toBe('won');
+  });
+
+  it('siguiendo las pistas desde el principio se gana cualquier nivel', () => {
+    for (let n = 1; n <= 150; n++) {
+      const { level, plan } = generateLevel(n);
+      expect(playHints(createState(level), plan).status, `nivel ${n}`).toBe('won');
+    }
+  });
+});

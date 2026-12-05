@@ -18,6 +18,17 @@ export function createState(level: Level): GameState {
 
 /** El jugador toca un vehículo del aparcamiento. */
 export function tap(state: GameState, vehicleId: string): { state: GameState; outcome: TapOutcome } {
+  const parked = park(state, vehicleId);
+  if (parked.outcome.type !== 'moved') return parked;
+  const { state: next, boarded, departed } = board(parked.state);
+  return { state: next, outcome: { ...parked.outcome, boarded, departed } };
+}
+
+/**
+ * Primera mitad de una jugada: el vehículo sale y ocupa un hueco,
+ * todavía sin que suba nadie. (La interfaz la usa para animar paso a paso.)
+ */
+export function park(state: GameState, vehicleId: string): { state: GameState; outcome: TapOutcome } {
   const vehicle = state.lot.find((v) => v.id === vehicleId);
   if (state.status !== 'playing' || !vehicle) return { state, outcome: { type: 'ignored' } };
 
@@ -29,14 +40,35 @@ export function tap(state: GameState, vehicleId: string): { state: GameState; ou
 
   const slots = [...state.slots];
   slots[slot] = { vehicle, filled: 0, arrival: state.arrivals };
-  const moved: GameState = {
+  const next: GameState = {
     ...state,
     lot: state.lot.filter((v) => v.id !== vehicleId),
     slots,
     arrivals: state.arrivals + 1,
   };
-  const { state: next, boarded, departed } = board(moved);
-  return { state: next, outcome: { type: 'moved', vehicleId, slot, boarded, departed } };
+  return { state: next, outcome: { type: 'moved', vehicleId, slot, boarded: 0, departed: [] } };
+}
+
+/**
+ * Sube una sola persona, si puede. Devuelve `null` si la primera de la fila
+ * no tiene vehículo de su color esperando.
+ */
+export function boardOne(state: GameState): { state: GameState; slot: number; departed: string | null } | null {
+  if (state.queue.length === 0) return null;
+  const index = firstMatch(state.slots, state.queue[0]);
+  if (index === -1) return null;
+  const slots = [...state.slots];
+  const parked = { ...slots[index]! };
+  parked.filled++;
+  let departed: string | null = null;
+  if (parked.filled === VEHICLES[parked.vehicle.kind].capacity) {
+    departed = parked.vehicle.id;
+    slots[index] = null;
+  } else {
+    slots[index] = parked;
+  }
+  const next: GameState = { ...state, slots, queue: state.queue.slice(1) };
+  return { state: { ...next, status: computeStatus(next) }, slot: index, departed };
 }
 
 /**
@@ -44,22 +76,15 @@ export function tap(state: GameState, vehicleId: string): { state: GameState; ou
  * de su color esperando. Los vehículos llenos se van y liberan su hueco.
  */
 export function board(state: GameState): { state: GameState; boarded: number; departed: string[] } {
-  const slots = state.slots.map((p) => (p ? { ...p } : null));
-  let head = 0;
+  let current = state;
+  let boarded = 0;
   const departed: string[] = [];
-  while (head < state.queue.length) {
-    const index = firstMatch(slots, state.queue[head]);
-    if (index === -1) break;
-    const parked = slots[index]!;
-    parked.filled++;
-    head++;
-    if (parked.filled === VEHICLES[parked.vehicle.kind].capacity) {
-      departed.push(parked.vehicle.id);
-      slots[index] = null;
-    }
+  for (let step = boardOne(current); step; step = boardOne(current)) {
+    current = step.state;
+    boarded++;
+    if (step.departed) departed.push(step.departed);
   }
-  const next: GameState = { ...state, slots, queue: state.queue.slice(head) };
-  return { state: { ...next, status: computeStatus(next) }, boarded: head, departed };
+  return { state: { ...current, status: computeStatus(current) }, boarded, departed };
 }
 
 function firstMatch(slots: (Parked | null)[], color: string): number {
