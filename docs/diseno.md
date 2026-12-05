@@ -150,11 +150,12 @@ src/
 | 1 | Lógica de Coches: modelo, salida de vehículos, huecos, subida de pasajeros, ganar y perder, deshacer; con pruebas | Siguiente |
 | 2 | Prototipo jugable: dibujo, toques, animaciones básicas, 10 niveles a mano | |
 | 3 | Generador y solucionador: niveles infinitos por dificultad | |
-| 4 | Pulido: ambientes día y noche, sonidos, pistas, progreso, pantalla de inicio de nivel | |
+| 4 | Pulido: ambientes día y noche, sonidos y vibración, pistas, progreso, pantalla de inicio de nivel | |
 | 5 | Más ambientes y segundo puzzle de la colección | |
 
-## 6. Preguntas abiertas
+## 6. Decisiones tomadas
 
-- ¿Algún hueco extra que se desbloquee jugando (sin anuncios), o siempre fijo según la dificultad?
-- ¿Progresión lineal (nivel 1, 2, 3…) con dificultad que sube y baja en ondas, o eliges la dificultad libremente? También podrían convivir las dos.
-- ¿Sonidos y vibración suave al tocar? (Se podrán desactivar.)
+- **Progresión:** niveles en orden (1, 2, 3…) con la dificultad de cada uno **al azar**, sin patrón fijo, para que sorprenda. La semilla del nivel decide su dificultad, así que el "Nivel 42" es siempre el mismo.
+- **Huecos:** fijos según la dificultad. Más adelante podrían llegar "poderes" que se desbloquean jugando.
+- **Vehículo bloqueado:** hace un pequeño amago y vuelve a su sitio, sin castigo.
+- **Sonidos y vibración suave:** sí, y se pueden desactivar en ajustes.
