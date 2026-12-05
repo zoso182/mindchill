@@ -76,4 +76,32 @@ describe('generador de niveles', () => {
       expect(playHints(createState(level), plan).status, `nivel ${n}`).toBe('won');
     }
   });
+
+  it('hay niveles especiales y también tienen solución', () => {
+    const seen = new Set<string>();
+    for (let n = 1; n <= 400; n++) {
+      const { level, plan, special } = generateLevel(n);
+      if (!special) continue;
+      seen.add(special);
+      expect(validateLevel(level), `nivel ${n}`).toEqual([]);
+      expect(playPlan(plan, createState(level)).status, `nivel ${n}`).toBe('won');
+      if (special === 'diagonal') expect(level.vehicles.every((v) => v.dir.length === 2)).toBe(true);
+      if (special === 'grandes') expect(level.vehicles.some((v) => v.kind === 'auto')).toBe(false);
+    }
+    expect([...seen].sort()).toEqual(['diagonal', 'grandes', 'lleno', 'misterio']);
+  });
+
+  it('solo se ocultan vehículos que empiezan bloqueados', () => {
+    let hidden = 0;
+    for (let n = 1; n <= 80; n++) {
+      const { level } = generateLevel(n);
+      const start = createState(level);
+      for (const v of level.vehicles.filter((v) => v.hidden)) {
+        hidden++;
+        expect(tap(start, v.id).outcome.type, `nivel ${n} ${v.id}`).toBe('blocked');
+      }
+    }
+    expect(hidden).toBeGreaterThan(0);
+  });
 });
+

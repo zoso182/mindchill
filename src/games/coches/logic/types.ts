@@ -25,6 +25,8 @@ export interface Vehicle {
   x: number;
   y: number;
   dir: Dir;
+  /** Oculto: no se ve su color hasta que nada lo bloquea. */
+  hidden?: boolean;
 }
 
 /** Un nivel completo, listo para jugar. */

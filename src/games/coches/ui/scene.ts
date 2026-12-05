@@ -1,5 +1,5 @@
 import { COLORS, VEHICLES } from '../config';
-import { cellsOf, freeSteps, Occupancy } from '../logic/grid';
+import { cellsOf, exitBlocker, freeSteps, Occupancy } from '../logic/grid';
 import type { GeneratedLevel } from '../logic/generator';
 import { DIRS, type GameState, type Vehicle } from '../logic/types';
 import { ART_SIZE, drawPerson, drawVehicle } from './art';
@@ -17,6 +17,8 @@ const SPEED = { drive: 560, leave: 420 };
 
 interface VehicleEl {
   v: Vehicle;
+  /** Cómo se está dibujando ahora (color, u oculto). */
+  look: string;
   g: SVGGElement;
   art: SVGGElement;
   halo: SVGRectElement;
@@ -44,12 +46,15 @@ export class Scene {
   private badges: { g: SVGGElement; text: SVGTextElement }[] = [];
   private tail!: { g: SVGGElement; text: SVGTextElement };
   private vehicles = new Map<string, VehicleEl>();
+  /** Ocultos que ya mostraron su color (no se vuelven a tapar). */
+  private revealed = new Set<string>();
+  /** Identificador de cada persona de la fila, alineado con `state.queue`. */
+  private queueIds: number[] = [];
   private persons = new Map<number, SVGGElement>();
   private spots: QueueSpot[] = [];
   private cell = 20;
   private vscale = 0.5;
   private origin = { x: 0, y: 0 };
-  private totalQueue = 0;
   private bayCount = 0;
   private rate = 1;
   private anims = new Set<Animation>();
@@ -71,7 +76,7 @@ export class Scene {
     this.cancelAll();
     this.vehicles.clear();
     this.persons.clear();
-    this.totalQueue = level.queue.length;
+    this.revealed.clear();
     this.bayCount = 0;
 
     this.palette = drawEnvironment(this.bg, gen.scenery, gen.night);
@@ -159,16 +164,58 @@ export class Scene {
     return { x: (f.x + b.x) / 2, y: (f.y + b.y) / 2, angle: ANGLE[v.dir], sx: this.vscale, sy: this.vscale };
   }
 
+  private lookOf(v: Vehicle): string {
+    return v.hidden && !this.revealed.has(v.id) ? '?' : v.color;
+  }
+
   private ensureVehicle(v: Vehicle): VehicleEl {
     let el = this.vehicles.get(v.id);
     if (!el) {
       const g = svg('g', { class: 'vehicle', 'data-id': v.id });
-      const { art, halo } = drawVehicle(v.kind, HEX.get(v.color) ?? '#999');
-      g.appendChild(art);
-      el = { v, g, art, halo };
+      el = { v, g, art: svg('g'), halo: svg('rect'), look: '' };
       this.vehicles.set(v.id, el);
     }
+    el.v = v;
+    this.paint(el);
     return el;
+  }
+
+  /** Dibuja (o redibuja) el vehículo si cambió su color o si dejó de estar oculto. */
+  private paint(el: VehicleEl, animate = false): void {
+    const look = this.lookOf(el.v);
+    if (look === el.look) return;
+    const first = !el.look;
+    el.look = look;
+    const { art, halo } = drawVehicle(el.v.kind, HEX.get(el.v.color) ?? '#999', look === '?');
+    el.art.replaceWith(art);
+    if (!el.art.parentNode) el.g.appendChild(art);
+    el.art = art;
+    el.halo = halo;
+    if (animate && !first) {
+      art.animate([{ transform: 'scale(1,1)' }, { transform: 'scale(0.2,1.15)' }, { transform: 'scale(1,1)' }], { duration: 360, easing: 'ease-out' });
+    }
+  }
+
+  /** Muestra el color de los ocultos que ya no tienen nada delante. */
+  reveal(state: GameState, animate = true): void {
+    const occ = new Occupancy(state.cols, state.rows, state.lot);
+    for (const v of state.lot) {
+      if (!v.hidden || this.revealed.has(v.id) || exitBlocker(occ, v) !== null) continue;
+      this.revealed.add(v.id);
+      const el = this.vehicles.get(v.id);
+      if (el) this.paint(el, animate);
+    }
+  }
+
+  /** Poder Ordenar: cada vehículo cambia a su nuevo color con un giro. */
+  recolor(state: GameState): void {
+    state.lot.forEach((v, i) => {
+      const el = this.vehicles.get(v.id);
+      if (!el || el.v.color === v.color) return;
+      el.v = v;
+      const delay = i * 25;
+      setTimeout(() => this.paint(el, true), delay / this.rate);
+    });
   }
 
   /** Coloca todo al instante según el estado (al empezar, deshacer o reiniciar). */
@@ -176,6 +223,7 @@ export class Scene {
     this.cancelAll();
     this.layoutBays(state.slots.length);
     const present = new Set<string>();
+    this.reveal(state, false);
     for (const v of state.lot) {
       const el = this.ensureVehicle(v);
       this.lotLayer.appendChild(el.g);
@@ -197,6 +245,7 @@ export class Scene {
     this.updateBadges(state);
     for (const g of this.persons.values()) g.remove();
     this.persons.clear();
+    this.queueIds = state.queue.map((_, i) => i);
     this.renderQueue(state, true);
   }
 
@@ -351,21 +400,14 @@ export class Scene {
    * `state` es el estado después de subir.
    */
   boardOne(state: GameState, slot: number, departedId: string | null): number {
-    const boarded = this.totalQueue - state.queue.length;
-    const id = boarded - 1;
+    const id = this.queueIds.shift() ?? -1;
     const person = this.persons.get(id);
     const walk = 380;
     if (person) {
       this.persons.delete(id);
       const from = this.spots[0];
       const to = this.bayCenter(slot);
-      const ps = LAYOUT.personScale;
-      const angle = heading(to.x - from.x, to.y - from.y);
-      void this.animate(person, [
-        { x: from.x, y: from.y, angle: from.angle, sx: ps, sy: ps, opacity: 1 },
-        { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, angle, sx: ps, sy: ps, opacity: 1, offset: 0.55 },
-        { x: to.x, y: to.y, angle, sx: 0.5, sy: 0.5, opacity: 0 },
-      ], walk, { easing: 'ease-in' }).then(() => person.remove());
+      this.walkTo(person, from, to, walk);
     }
     this.renderQueue(state, false);
     // El número del hueco cambia cuando la persona llega.
@@ -377,12 +419,64 @@ export class Scene {
     return walk;
   }
 
+  /**
+   * Poder VIP: el vehículo se eleva por encima de los demás, vuela a la
+   * parada VIP de la calle, suben los pasajeros de su color y se va.
+   * `state` es el estado justo después de que el VIP se lleva a su gente.
+   */
+  async vipRide(v: Vehicle, taken: number[], state: GameState): Promise<void> {
+    const el = this.ensureVehicle(v);
+    this.revealed.add(v.id);
+    this.paint(el, true);
+    this.moving.appendChild(el.g);
+    const start = this.lotPose(v);
+    const stop = { x: 356, y: BAY.cy + 4, angle: 90, sx: BAY.scale, sy: BAY.scale };
+    const lift = this.vscale * 1.7;
+    const end = stop.angle + Math.round((start.angle - stop.angle) / 360) * 360;
+    el.halo.animate([{ opacity: 0 }, { opacity: 0.9 }, { opacity: 0 }], { duration: 1100 });
+    await this.animate(el.g, [
+      { ...start },
+      { x: start.x, y: start.y - 30, angle: start.angle, sx: lift, sy: lift, offset: 0.3 },
+      { x: (start.x + stop.x) / 2, y: (start.y + stop.y) / 2 - 40, angle: (start.angle + end) / 2, sx: lift, sy: lift, offset: 0.65 },
+      { ...stop, angle: end },
+    ], 1100, { easing: 'ease-in-out' });
+    // Suben los de su color: cada uno camina desde su sitio en la fila.
+    const shown = Math.min(this.spots.length, this.queueIds.length);
+    const ids = new Set(taken.map((i) => this.queueIds[i]));
+    let last = 0;
+    taken.forEach((index, k) => {
+      const id = this.queueIds[index];
+      const person = this.persons.get(id);
+      if (!person || index >= shown) return;
+      this.persons.delete(id);
+      last = k * 70;
+      this.walkTo(person, this.spots[index], stop, 520, last);
+    });
+    this.queueIds = this.queueIds.filter((id) => !ids.has(id));
+    await new Promise<void>((r) => setTimeout(r, (last + 520) / this.rate));
+    this.renderQueue(state, false);
+    this.vehicles.delete(v.id);
+    void this.animate(el.g, [{ ...stop }, { ...stop, x: LAYOUT.width + 60 }], 700, { easing: 'ease-in' }).then(() => el.g.remove());
+    await new Promise<void>((r) => setTimeout(r, 300 / this.rate));
+  }
+
+  /** Una persona camina hasta un vehículo y sube (se achica y desaparece). */
+  private walkTo(person: SVGGElement, from: QueueSpot, to: Pt, ms: number, delay = 0): void {
+    const ps = LAYOUT.personScale;
+    const angle = heading(to.x - from.x, to.y - from.y);
+    void this.animate(person, [
+      { x: from.x, y: from.y, angle: from.angle, sx: ps, sy: ps, opacity: 1 },
+      { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, angle, sx: ps, sy: ps, opacity: 1, offset: 0.55 },
+      { x: to.x, y: to.y, angle, sx: 0.5, sy: 0.5, opacity: 0 },
+    ], ms, { easing: 'ease-in', delay }).then(() => person.remove());
+  }
+
   private renderQueue(state: GameState, instant: boolean): void {
-    const boarded = this.totalQueue - state.queue.length;
     const shown = Math.min(this.spots.length, state.queue.length);
     const ps = LAYOUT.personScale;
+    const visible = new Set(this.queueIds.slice(0, shown));
     for (let i = 0; i < shown; i++) {
-      const id = boarded + i;
+      const id = this.queueIds[i];
       const spot = this.spots[i];
       const pose = { x: spot.x, y: spot.y, angle: spot.angle, sx: ps, sy: ps };
       let g = this.persons.get(id);
@@ -400,7 +494,7 @@ export class Scene {
       }
     }
     for (const [id, g] of this.persons) {
-      if (id >= boarded + shown) {
+      if (!visible.has(id)) {
         g.remove();
         this.persons.delete(id);
       }

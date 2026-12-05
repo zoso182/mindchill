@@ -367,7 +367,434 @@ const PLAZA: Environment = {
   },
 };
 
-export const ENVIRONMENTS: Record<SceneryId, Environment> = { calle: CALLE, muelle: MUELLE, plaza: PLAZA };
+// ——— Ambientes nuevos: la noche se calcula a partir del día ———
+
+const NIGHT_BASE = '#1E232C';
+
+/** Oscurece un color para la versión de noche (mezcla con azul noche). */
+function dim(color: string, keep = 0.32): string {
+  if (color.startsWith('rgba')) return color.replace(/,\s*([\d.]+)\)$/, (_, a) => `,${(Number(a) * 0.45).toFixed(2)})`);
+  if (!color.startsWith('#')) return color;
+  const c = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
+  const mix = [0, 1, 2].map((i) => Math.round(c(color, i) * keep + c(NIGHT_BASE, i) * (1 - keep)));
+  return `#${mix.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** Noche a partir del día: colores comunes de noche, el resto oscurecido, y luces que brillan. */
+function nightOf(day: Palette, lights: Record<string, string> = {}): Palette {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(day)) {
+    // Listas tipo "#aaa,#bbb" se oscurecen una a una.
+    out[k] = v.startsWith('#') ? v.split(',').map((x) => dim(x)).join(',') : dim(v);
+  }
+  return { ...out, ...NIGHT_COMMON, ...lights } as Palette;
+}
+
+function label(g: Element, x: number, y: number, w: number, bg: string, color: string, text: string) {
+  rect(g, x, y, w, 15, bg, { rx: 4 });
+  svg('text', { x: x + w / 2, y: y + 11, 'text-anchor': 'middle', fill: color, class: 'sign' }, g).textContent = text;
+}
+
+function suitcase(g: Element, p: Palette, x: number, y: number, w: number, h: number, color: string) {
+  rect(g, x + 1.5, y + 2, w, h, p.shadow, { rx: 3 });
+  rect(g, x, y, w, h, color, { rx: 3 });
+  rect(g, x + w / 2 - 4, y - 3, 8, 4, 'none', { rx: 2, stroke: color, 'stroke-width': 1.6 });
+}
+
+/** Aeropuerto: la gente sale por la puerta de llegadas. */
+const AEROPUERTO_DAY: Palette = {
+  ...DAY_COMMON,
+  ground: '#E9ECEF',
+  tile: 'rgba(60,80,100,.07)',
+  glass: '#CFE3EE',
+  mullion: '#B3CCDB',
+  roofEdge: '#A9BFCC',
+  door: '#8FB4C9',
+  sign: '#2E3440',
+  signText: '#F5C542',
+  plane: '#FFFFFF',
+  planeLine: '#C9D3DC',
+  tail: '#4D7BE0',
+  tower: '#DDE3EA',
+  towerTop: '#9DB7C7',
+  board: '#2E3440',
+  boardLine: '#F5C542',
+  cart: '#AEB5C1',
+  bags: '#EF6B6B,#4D7BE0,#F2CF4A,#52B879,#9370DB',
+  tree: '#B9D8AC',
+  treeIn: '#A6CB98',
+  pot: '#D9D2C5',
+};
+const AEROPUERTO: Environment = {
+  name: 'Aeropuerto',
+  day: AEROPUERTO_DAY,
+  night: nightOf(AEROPUERTO_DAY, { glass: '#35506A', door: '#F3D49B', signText: '#F5C542', sign: '#14171D', board: '#14171D', boardLine: '#F5C542', towerTop: '#F3D49B' }),
+  draw(g, p) {
+    rect(g, 0, 0, W, streetTop, p.ground);
+    const pattern = svg('pattern', { id: 'big-tiles', width: 36, height: 36, patternUnits: 'userSpaceOnUse' }, g);
+    svg('path', { d: 'M36 0H0V36', fill: 'none', stroke: p.tile, 'stroke-width': 1.5 }, pattern);
+    rect(g, 0, sourceBottom, W, streetTop - sourceBottom, 'url(#big-tiles)');
+    // Terminal acristalada con la puerta de llegadas.
+    rect(g, 0, -4, 210, 42, p.glass);
+    for (let x = 8; x < 210; x += 14) rect(g, x, -4, 2, 42, p.mullion);
+    rect(g, 0, 36, 210, 5, p.roofEdge);
+    rect(g, 18, 28, 28, 18, p.door, { rx: 3 });
+    rect(g, 31, 28, 2, 18, p.mullion);
+    label(g, 58, 8, 76, p.sign, p.signText, 'LLEGADAS');
+    // Avión y torre de control.
+    const plane = svg('g', { transform: 'translate(276 20)' }, g);
+    svg('path', { d: 'M-46 0Q-46 -6 -38 -6H36Q46 -6 48 0Q46 6 36 6H-38Q-46 6 -46 0Z', fill: p.plane, stroke: p.planeLine, 'stroke-width': 1 }, plane);
+    svg('path', { d: 'M-4 -6L-16 -30H-6L14 -6ZM-4 6L-16 30H-6L14 6Z', fill: p.plane, stroke: p.planeLine, 'stroke-width': 1 }, plane);
+    svg('path', { d: 'M-40 -4L-48 -14H-42L-32 -4ZM-40 4L-48 14H-42L-32 4Z', fill: p.tail }, plane);
+    circle(g, 370, 16, 15, p.tower);
+    circle(g, 370, 16, 9, p.towerTop);
+    // Carrito con maletas, panel de vuelos y plantas.
+    const bags = p.bags.split(',');
+    rect(g, 12, 168, 58, 28, p.cart, { rx: 4 });
+    [[16, 158, 16, 18], [34, 154, 14, 22], [50, 160, 16, 16]].forEach(([x, y, w, h], i) => suitcase(g, p, x, y, w, h, bags[i]));
+    suitcase(g, p, 96, 180, 14, 18, bags[3]);
+    suitcase(g, p, 116, 184, 18, 14, bags[4]);
+    lamp(g, p, 156, 196);
+    rect(g, 228, 160, 84, 30, p.board, { rx: 5 });
+    for (let i = 0; i < 3; i++) rect(g, 236, 166 + i * 7, i === 1 ? 52 : 66, 3, p.boardLine, { rx: 1.5, opacity: 0.85 });
+    circle(g, 352, 180, 16, p.pot);
+    tree(g, p, 352, 178, 13);
+
+    drawStreetAndLot(g, p);
+  },
+};
+
+/** Terminal de buses interprovincial: la gente sale de la sala de espera. */
+const TERMINAL_DAY: Palette = {
+  ...DAY_COMMON,
+  ground: '#E6E3DC',
+  stripe: '#F2CF4A',
+  building: '#F0D9C4',
+  buildingEdge: 'rgba(0,0,0,.08)',
+  window: 'rgba(255,255,255,.65)',
+  door: '#9C7B62',
+  sign: '#2E3440',
+  signText: '#FFFFFF',
+  platform: '#D2D6DC',
+  bus: '#FFFFFF',
+  busStripe: '#2FA8A2',
+  busWindow: '#9FC4D8',
+  booth: '#2FA8A2',
+  boothWindow: '#D5EDF5',
+  bench: '#C9B08F',
+  benchBack: '#B39773',
+  bags: '#EF6B6B,#4D7BE0,#F39A4A',
+  pole: '#8A919C',
+  stop: '#2FA8A2',
+};
+const TERMINAL: Environment = {
+  name: 'Terminal de buses',
+  day: TERMINAL_DAY,
+  night: nightOf(TERMINAL_DAY, { window: 'rgba(255,214,140,.7)', door: '#F3D49B', busWindow: '#F3D49B', boothWindow: '#F3D49B', signText: '#F3D49B', sign: '#14171D', stripe: '#8C7A45' }),
+  draw(g, p) {
+    rect(g, 0, 0, W, streetTop, p.ground);
+    // Sala de espera con su puerta.
+    rect(g, 0, -4, 150, 44, p.building);
+    rect(g, 0, 36, 150, 4, p.buildingEdge);
+    for (let x = 60; x < 140; x += 20) rect(g, x, 24, 12, 8, p.window, { rx: 2 });
+    rect(g, 18, 28, 28, 18, p.door, { rx: 3 });
+    label(g, 56, 6, 78, p.sign, p.signText, 'TERMINAL');
+    // Andén con un bus interprovincial aparcado.
+    rect(g, 150, -4, 240, 52, p.platform);
+    for (let x = 160; x < W; x += 40) rect(g, x, 42, 20, 4, p.stripe);
+    const bus = svg('g', {}, g);
+    rect(bus, 170, 10, 208, 26, 'rgba(0,0,0,.08)', { rx: 8 });
+    rect(bus, 168, 7, 208, 26, p.bus, { rx: 8 });
+    rect(bus, 168, 22, 208, 5, p.busStripe);
+    for (let x = 182; x < 360; x += 18) rect(bus, x, 11, 13, 8, p.busWindow, { rx: 2 });
+    rect(bus, 360, 9, 12, 22, p.busWindow, { rx: 3 });
+    // Línea amarilla del andén, boletería, bancos y maletas.
+    rect(g, 0, sourceBottom, W, 3, p.stripe);
+    rect(g, 14, 160, 50, 40, p.booth, { rx: 8 });
+    rect(g, 20, 168, 38, 14, p.boothWindow, { rx: 3 });
+    bench(g, p, 80, 186, 40);
+    const bags = p.bags.split(',');
+    suitcase(g, p, 130, 178, 14, 18, bags[0]);
+    lamp(g, p, 160, 168);
+    bench(g, p, 226, 172, 40);
+    suitcase(g, p, 276, 170, 16, 16, bags[1]);
+    suitcase(g, p, 296, 176, 12, 18, bags[2]);
+    circle(g, 352, 186, 4, p.pole);
+    circle(g, 352, 172, 11, p.stop);
+    svg('text', { x: 352, y: 176, 'text-anchor': 'middle', fill: '#fff', class: 'sign' }, g).textContent = 'BUS';
+
+    drawStreetAndLot(g, p);
+  },
+};
+
+/** Estadio: la gente sale por la puerta de las gradas. */
+const ESTADIO_DAY: Palette = {
+  ...DAY_COMMON,
+  ground: '#E8E4DA',
+  ring: 'rgba(120,100,70,.08)',
+  stands: '#D6DAE0',
+  standsEdge: '#C2C8D1',
+  crowd: '#EF6B6B,#4D7BE0,#F2CF4A,#FFFFFF,#52B879',
+  field: '#8CCB78',
+  fieldLine: 'rgba(255,255,255,.8)',
+  door: '#6E7684',
+  sign: '#EF6B6B',
+  signText: '#FFFFFF',
+  flags: '#EF6B6B,#4D7BE0,#F2CF4A,#52B879',
+  string: '#AEB5C1',
+  cart: '#F39A4A',
+  umbrella: '#EF6B6B',
+  umbrellaStripe: '#FFFFFF',
+  bin: '#52B879',
+};
+const ESTADIO: Environment = {
+  name: 'Estadio',
+  day: ESTADIO_DAY,
+  night: nightOf(ESTADIO_DAY, { field: '#3E6B3A', fieldLine: 'rgba(255,255,255,.55)', door: '#F3D49B', signText: '#FFFFFF', sign: '#B04A44' }),
+  draw(g, p) {
+    rect(g, 0, 0, W, streetTop, p.ground);
+    for (let r = 40; r < 260; r += 36) svg('circle', { cx: 195, cy: 230, r, fill: 'none', stroke: p.ring, 'stroke-width': 10 }, g);
+    // Gradas llenas de gente y un trozo de cancha.
+    rect(g, 0, -4, W, 46, p.stands);
+    rect(g, 0, 38, W, 4, p.standsEdge);
+    const crowd = p.crowd.split(',');
+    let k = 0;
+    for (let y = 4; y < 36; y += 8) for (let x = 54 + ((y / 8) % 2) * 4; x < 250; x += 8) circle(g, x, y, 2.6, crowd[(k++ * 7) % crowd.length]);
+    rect(g, 262, -4, 128, 40, p.field);
+    svg('path', { d: 'M262 4H382V36M322 -4V36', fill: 'none', stroke: p.fieldLine, 'stroke-width': 2 }, g);
+    svg('circle', { cx: 322, cy: 16, r: 10, fill: 'none', stroke: p.fieldLine, 'stroke-width': 2 }, g);
+    rect(g, 16, 26, 32, 20, p.door, { rx: 4 });
+    label(g, 14, 6, 36, p.sign, p.signText, 'P1');
+    // Banderines, carrito de comida y papeleras.
+    const flags = p.flags.split(',');
+    svg('path', { d: 'M8 156Q90 170 176 156', fill: 'none', stroke: p.string, 'stroke-width': 1.2 }, g);
+    for (let i = 0; i < 10; i++) {
+      const x = 14 + i * 17;
+      const y = 157 + Math.sin((i / 9) * Math.PI) * 6;
+      svg('path', { d: `M${x} ${y}h10l-5 9z`, fill: flags[i % flags.length] }, g);
+    }
+    rect(g, 40, 182, 40, 18, p.cart, { rx: 4 });
+    circle(g, 60, 180, 16, p.umbrella);
+    for (let a = 0; a < 360; a += 90) svg('path', { d: `M60 180L${60 + 16 * Math.cos((a * Math.PI) / 180)} ${180 + 16 * Math.sin((a * Math.PI) / 180)}A16 16 0 0 1 ${60 + 16 * Math.cos(((a + 45) * Math.PI) / 180)} ${180 + 16 * Math.sin(((a + 45) * Math.PI) / 180)}Z`, fill: p.umbrellaStripe }, g);
+    circle(g, 130, 190, 7, p.bin);
+    lamp(g, p, 156, 172);
+    svg('path', { d: 'M224 156Q300 170 380 156', fill: 'none', stroke: p.string, 'stroke-width': 1.2 }, g);
+    for (let i = 0; i < 9; i++) {
+      const x = 230 + i * 17;
+      const y = 157 + Math.sin((i / 8) * Math.PI) * 6;
+      svg('path', { d: `M${x} ${y}h10l-5 9z`, fill: flags[(i + 2) % flags.length] }, g);
+    }
+    circle(g, 250, 192, 7, p.bin);
+    lamp(g, p, 340, 190);
+
+    drawStreetAndLot(g, p);
+  },
+};
+
+/** Centro comercial: la gente sale por la puerta giratoria. */
+const MALL_DAY: Palette = {
+  ...DAY_COMMON,
+  ground: '#F1EEE8',
+  shine: 'rgba(255,255,255,.7)',
+  tile: 'rgba(120,100,80,.06)',
+  facade: '#E7E2EC',
+  facadeEdge: 'rgba(0,0,0,.07)',
+  shops: '#F2C7B6,#C7E2D1,#D6CEEE,#F3DFB2,#C9DAEC',
+  window: 'rgba(255,255,255,.75)',
+  door: '#B6D4E4',
+  doorRing: '#8FB4C9',
+  sign: '#9370DB',
+  signText: '#FFFFFF',
+  pot: '#D9C9B3',
+  palm: '#8CCB78',
+  palmIn: '#6FB35E',
+  bags: '#F08DC0,#6CC6F0,#F2CF4A,#9370DB',
+  bench: '#C9B08F',
+  benchBack: '#B39773',
+};
+const MALL: Environment = {
+  name: 'Centro comercial',
+  day: MALL_DAY,
+  night: nightOf(MALL_DAY, { window: 'rgba(255,214,140,.75)', door: '#F3D49B', signText: '#FFFFFF', sign: '#7A5BB8' }),
+  draw(g, p) {
+    rect(g, 0, 0, W, streetTop, p.ground);
+    const pattern = svg('pattern', { id: 'mall-floor', width: 40, height: 40, patternUnits: 'userSpaceOnUse' }, g);
+    svg('path', { d: 'M40 0H0V40', fill: 'none', stroke: p.tile, 'stroke-width': 1.5 }, pattern);
+    svg('path', { d: 'M6 6l8 8', stroke: p.shine, 'stroke-width': 2, 'stroke-linecap': 'round' }, pattern);
+    rect(g, 0, sourceBottom, W, streetTop - sourceBottom, 'url(#mall-floor)');
+    // Fachada con tiendas y puerta giratoria.
+    rect(g, 0, -4, W, 44, p.facade);
+    rect(g, 0, 36, W, 4, p.facadeEdge);
+    const shops = p.shops.split(',');
+    for (let i = 0; i < 5; i++) {
+      const x = 64 + i * 64;
+      rect(g, x, 2, 56, 10, shops[i]);
+      rect(g, x + 4, 15, 48, 18, p.window, { rx: 3 });
+    }
+    label(g, 136, 3, 120, p.sign, p.signText, 'CENTRO COMERCIAL');
+    circle(g, 32, 34, 13, p.doorRing);
+    circle(g, 32, 34, 10, p.door);
+    svg('path', { d: 'M32 24V44M22 34H42', stroke: p.doorRing, 'stroke-width': 2 }, g);
+    // Palmeras en maceta, bolsas de compras y bancos.
+    const palm = (cx: number, cy: number) => {
+      circle(g, cx + 2, cy + 3, 14, p.shadow);
+      circle(g, cx, cy, 14, p.pot);
+      for (let a = 0; a < 360; a += 60) {
+        const r = (a * Math.PI) / 180;
+        svg('ellipse', { cx: cx + Math.cos(r) * 10, cy: cy + Math.sin(r) * 10, rx: 9, ry: 4, fill: p.palm, transform: `rotate(${a} ${cx + Math.cos(r) * 10} ${cy + Math.sin(r) * 10})` }, g);
+      }
+      circle(g, cx, cy, 5, p.palmIn);
+    };
+    palm(26, 178);
+    palm(352, 178);
+    const bags = p.bags.split(',');
+    [[70, 180], [84, 184], [266, 176], [280, 182]].forEach(([x, y], i) => suitcase(g, p, x, y, 11, 14, bags[i]));
+    bench(g, p, 104, 190, 36);
+    lamp(g, p, 160, 172);
+    bench(g, p, 220, 172, 36);
+    lamp(g, p, 318, 198);
+
+    drawStreetAndLot(g, p);
+  },
+};
+
+/** Barrio fino: la gente sale de una casa con jardín y piscina. */
+const BARRIO_DAY: Palette = {
+  ...DAY_COMMON,
+  ground: '#EEE9E0',
+  grass: '#CFE3C0',
+  roof: '#E9A98F',
+  roofLine: '#D8937A',
+  wall: '#FBF6EE',
+  door: '#8B6F5A',
+  pool: '#9FD6E8',
+  poolIn: '#C2E7F2',
+  poolEdge: '#FFFFFF',
+  lounger: '#FFFFFF',
+  hedge: '#A6CB98',
+  hedgeIn: '#93BD84',
+  topiary: '#8EBF7E',
+  flowers: '#F39A9A,#F5CF5E,#C3A2EE,#F5AE74',
+  mailbox: '#4D7BE0',
+  tree: '#B9D8AC',
+  treeIn: '#A6CB98',
+};
+const BARRIO: Environment = {
+  name: 'Barrio fino',
+  day: BARRIO_DAY,
+  night: nightOf(BARRIO_DAY, { door: '#F3D49B', pool: '#2A5C78', poolIn: '#3B7A99' }),
+  draw(g, p) {
+    rect(g, 0, 0, W, streetTop, p.grass);
+    rect(g, 0, sourceBottom, W, streetTop - sourceBottom, p.ground);
+    // Casa con tejado de tejas.
+    rect(g, 0, -4, 160, 44, p.roof);
+    for (let y = 2; y < 40; y += 7) rect(g, 0, y, 160, 1.5, p.roofLine);
+    rect(g, 14, 26, 36, 22, p.wall, { rx: 3 });
+    rect(g, 21, 30, 22, 18, p.door, { rx: 3 });
+    circle(g, 38, 40, 1.6, p.wall);
+    // Piscina con tumbonas y setos.
+    rect(g, 226, 4, 128, 34, p.poolEdge, { rx: 10 });
+    rect(g, 230, 8, 120, 26, p.pool, { rx: 8 });
+    svg('path', { d: 'M240 18q10 -5 20 0t20 0t20 0t20 0', fill: 'none', stroke: p.poolIn, 'stroke-width': 2.5 }, g);
+    rect(g, 180, 8, 14, 28, p.lounger, { rx: 4 });
+    rect(g, 200, 8, 14, 28, p.lounger, { rx: 4 });
+    rect(g, 362, -4, 28, 48, p.hedge, { rx: 10 });
+    // Setos recortados, flores y buzón.
+    rect(g, 0, sourceBottom, W, 6, p.hedge);
+    const flowers = p.flowers.split(',');
+    for (let i = 0; i < 28; i++) circle(g, 70 + i * 11, sourceBottom + 3, 2.4, flowers[i % flowers.length]);
+    for (const [cx, cy] of [[22, 176], [150, 190], [362, 178]]) {
+      circle(g, cx + 2, cy + 3, 14, p.shadow);
+      circle(g, cx, cy, 14, p.topiary);
+      circle(g, cx - 3, cy - 4, 6, p.hedgeIn);
+    }
+    rect(g, 56, 180, 70, 16, p.hedge, { rx: 8 });
+    rect(g, 228, 164, 82, 16, p.hedge, { rx: 8 });
+    rect(g, 324, 188, 10, 14, p.mailbox, { rx: 3 });
+    lamp(g, p, 300, 196);
+
+    drawStreetAndLot(g, p);
+  },
+};
+
+/** Callejón: la gente sale por una puerta trasera entre muros de ladrillo. */
+const CALLEJON_DAY: Palette = {
+  ...DAY_COMMON,
+  ground: '#D9D6D0',
+  cobble: 'rgba(80,70,60,.09)',
+  brick: '#D99A82',
+  brickLine: '#C98670',
+  door: '#5E6B7A',
+  graffiti: '#9370DB,#00B8B0,#F2CF4A,#F08DC0',
+  puddle: '#C8DDE6',
+  dumpster: '#52B879',
+  dumpsterLid: '#3F9E63',
+  box: '#DDBB8B',
+  boxLine: '#C9A270',
+  bag: '#4A4F5C',
+  cat: '#F39A4A',
+  catIn: '#FFFFFF',
+  bulb: '#F5CF5E',
+  wire: '#6E7684',
+};
+const CALLEJON: Environment = {
+  name: 'Callejón',
+  day: CALLEJON_DAY,
+  night: nightOf(CALLEJON_DAY, { bulb: '#FFD88A', door: '#F3D49B', puddle: '#2E4456', cat: '#B87038', catIn: '#D9D2C5' }),
+  draw(g, p) {
+    rect(g, 0, 0, W, streetTop, p.ground);
+    const pattern = svg('pattern', { id: 'cobble', width: 16, height: 12, patternUnits: 'userSpaceOnUse' }, g);
+    svg('ellipse', { cx: 8, cy: 6, rx: 6.5, ry: 4.5, fill: p.cobble }, pattern);
+    rect(g, 0, sourceBottom, W, streetTop - sourceBottom, 'url(#cobble)');
+    // Muro de ladrillo con grafitis y puerta trasera.
+    rect(g, 0, -4, W, 46, p.brick);
+    for (let y = 2; y < 42; y += 8) {
+      rect(g, 0, y, W, 1.4, p.brickLine);
+      for (let x = (y / 8) % 2 ? 8 : 0; x < W; x += 18) rect(g, x, y, 1.4, 8, p.brickLine);
+    }
+    rect(g, 18, 22, 28, 24, p.door, { rx: 2 });
+    const colors = p.graffiti.split(',');
+    svg('path', { d: 'M70 30q10 -22 22 -4t22 -6t24 2', fill: 'none', stroke: colors[0], 'stroke-width': 6, 'stroke-linecap': 'round' }, g);
+    svg('path', { d: 'M160 12q18 18 34 2t30 8', fill: 'none', stroke: colors[1], 'stroke-width': 5, 'stroke-linecap': 'round' }, g);
+    circle(g, 268, 20, 10, colors[2]);
+    circle(g, 268, 20, 5, colors[3]);
+    svg('path', { d: 'M300 32q20 -24 40 0t30 -8', fill: 'none', stroke: colors[3], 'stroke-width': 5, 'stroke-linecap': 'round' }, g);
+    // Guirnalda de bombillas.
+    svg('path', { d: 'M0 52Q195 84 390 52', fill: 'none', stroke: p.wire, 'stroke-width': 1.2 }, g);
+    for (let i = 1; i < 16; i++) {
+      const t = i / 16;
+      circle(g, t * 390, 52 + 4 * 32 * t * (1 - t) * 0.5, 2.6, p.bulb);
+    }
+    // Contenedor, cajas, bolsas, charcos y un gato.
+    rect(g, 12, 162, 56, 34, p.dumpster, { rx: 4 });
+    rect(g, 10, 160, 60, 8, p.dumpsterLid, { rx: 3 });
+    circle(g, 82, 192, 8, p.bag);
+    circle(g, 94, 196, 6, p.bag);
+    svg('ellipse', { cx: 140, cy: 190, rx: 22, ry: 7, fill: p.puddle }, g);
+    for (const [x, y] of [[240, 170], [264, 178]]) rect(g, x, y, 22, 22, p.box, { rx: 2, stroke: p.boxLine, 'stroke-width': 3 });
+    const cat = svg('g', { transform: 'translate(252 166)' }, g);
+    svg('path', { d: 'M-7 -4L-6 -12L-1 -7ZM7 -4L6 -12L1 -7Z', fill: p.cat }, cat);
+    circle(cat, 0, 0, 8, p.cat);
+    svg('path', { d: 'M8 4q10 4 6 12', fill: 'none', stroke: p.cat, 'stroke-width': 3, 'stroke-linecap': 'round' }, cat);
+    circle(cat, -3, -1, 1.2, p.catIn);
+    circle(cat, 3, -1, 1.2, p.catIn);
+    svg('ellipse', { cx: 340, cy: 194, rx: 18, ry: 6, fill: p.puddle }, g);
+
+    drawStreetAndLot(g, p);
+  },
+};
+
+export const ENVIRONMENTS: Record<SceneryId, Environment> = {
+  calle: CALLE,
+  muelle: MUELLE,
+  plaza: PLAZA,
+  aeropuerto: AEROPUERTO,
+  terminal: TERMINAL,
+  estadio: ESTADIO,
+  mall: MALL,
+  barrio: BARRIO,
+  callejon: CALLEJON,
+};
 
 /** Dibuja el ambiente y devuelve sus colores (para huecos y textos). */
 export function drawEnvironment(g: SVGGElement, id: SceneryId, night: boolean): Palette {

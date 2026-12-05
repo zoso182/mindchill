@@ -9,14 +9,15 @@ registerSW({ immediate: true });
 const app = document.querySelector<HTMLDivElement>('#app')!;
 let cleanup: () => void = () => {};
 
-/** Navegación simple por hash: #/ es el menú, #/coches abre ese puzzle. */
+const go = (path: string) => (location.hash = `#/${path}`);
+
+/** Navegación simple por hash: #/ es la portada, #/coches/niveles una pantalla de Coches. */
 function route() {
   cleanup();
-  const id = location.hash.replace(/^#\/?/, '');
+  window.scrollTo(0, 0);
+  const [id, ...path] = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   const game = GAMES.find((g) => g.id === id);
-  cleanup = game
-    ? game.mount(app, { exit: () => (location.hash = '#/') })
-    : renderHub(app, GAMES, (gameId) => (location.hash = `#/${gameId}`));
+  cleanup = game ? game.mount(app, { exit: () => go(''), navigate: go, path }) : renderHub(app, GAMES, go);
 }
 
 window.addEventListener('hashchange', route);

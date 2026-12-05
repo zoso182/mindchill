@@ -77,19 +77,43 @@ La dificultad combina cuatro palancas: **colores, huecos, enredo y diagonales**.
 
 - **Deshacer:** ilimitado.
 - **Pista:** resalta un vehículo que conviene mover.
-- **Reiniciar:** vuelve a empezar el mismo nivel.
+- **Reiniciar:** vuelve a empezar el mismo nivel (pide confirmación).
+- **Acelerar:** mantener el dedo en una zona sin coches acelera las animaciones (×2,5) mientras dure.
 
-### 2.6 Pantallas
+### 2.6 Poderes
 
-1. **Menú de la colección.** Una tarjeta por puzzle.
-2. **Inicio de nivel.** Ambiente, número de nivel, estrellas de su dificultad (solo las que tiene; GOAT con fuego), nombre de la dificultad y botón Jugar.
+Se empieza con **10 de cada uno** y se gana **uno más de cada tipo** al superar un nivel por primera vez. Deshacer una jugada con poder, o reiniciar, devuelve los poderes usados.
+
+| Poder | Qué hace |
+|---|---|
+| Hueco extra | Un hueco de espera más en este nivel (hasta 8). También se ofrece al quedarse sin salida. |
+| VIP | Eliges un coche, aunque esté bloqueado: se eleva, va a la parada VIP y se lleva a los primeros pasajeros de su color de la fila. No ocupa hueco. |
+| Ordenar | Reparte de nuevo los colores entre coches del mismo tipo (cada color conserva sus asientos): los que pueden salir antes reciben los colores que la fila necesita antes. |
+
+Ideas para más adelante: grúa (quitar un coche que estorba), congelar la fila un momento, cambiar el orden de dos personas, ver el color de los ocultos.
+
+### 2.7 Más dificultad
+
+- **Coches ocultos:** en Avanzado, Difícil y GOAT, parte de los coches que empiezan bloqueados se ven grises con "?" y muestran su color cuando ya nada los bloquea.
+- **Niveles especiales** (15 % de los niveles desde el 6):
+  - *Aparcamiento lleno:* muchos más coches, apretados.
+  - *Todo en diagonal.*
+  - *Solo grandes:* solo vans y buses.
+  - *Misterio:* todos los coches bloqueados empiezan ocultos.
+- Ideas para más adelante: bolardos fijos, coches con candado y llave, fila que solo deja ver a las primeras personas, niveles contra reloj.
+
+### 2.8 Pantallas
+
+1. **Portada de la colección.** Saludo, tarjeta grande de Coches con ilustración, progreso, botón para seguir y acceso a Niveles; tarjetas de "Próximamente".
+1. **Niveles.** Continuar la aventura, contador de niveles superados y de poderes, y la cuadrícula de niveles (color por dificultad, récord de cada uno, especiales marcados). Se puede repetir cualquier nivel desbloqueado.
+2. **Inicio de nivel.** Ambiente, número de nivel, estrellas de su dificultad (solo las que tiene; GOAT con fuego), nombre de la dificultad, aviso si es especial o tiene coches ocultos, y botón Jugar.
 3. **Juego.**
    - Arriba: el ambiente y la fila de pasajeros.
    - Debajo: los huecos de espera en diagonal, cada uno con su contador (por ejemplo, 5/8), y el carril de llegada.
    - Después: el aparcamiento, rodeado de carriles. Ocupa todo el alto que sobra en la pantalla.
-   - Abajo del todo: Deshacer, Pista y Reiniciar.
+   - Abajo: los tres poderes con su contador, y Deshacer, Pista y Reiniciar.
    - Indicador de personas restantes.
-4. **Fin de nivel.** Victoria con tiempo y jugadas; se guarda el récord de cada nivel (base para una futura pantalla de niveles y récords). Si pierdes: desbloquear un hueco más, deshacer o reintentar.
+4. **Fin de nivel.** Victoria con tiempo y jugadas, récord del nivel y premio de poderes la primera vez. Si pierdes: usar un hueco extra, deshacer o reintentar.
 5. **Reiniciar** pide confirmación.
 
 ## 3. Sistema visual
@@ -125,12 +149,12 @@ Cada ambiente es un "fondo" independiente con versión **de día y de noche**, q
 | Calle de ciudad (la gente sale del mercado) | En el juego |
 | Muelle (la gente baja del ferry) | En el juego |
 | Plaza (la gente sale del edificio del reloj) | En el juego |
-| Aeropuerto | Pendiente |
-| Callejón | Pendiente |
-| Barrio fino | Pendiente |
-| Centro comercial | Pendiente |
-| Estadio (fútbol, béisbol, básquet) | Pendiente |
-| Terminal de buses interprovincial | Pendiente |
+| Aeropuerto (puerta de llegadas) | En el juego |
+| Callejón (puerta trasera, gato incluido) | En el juego |
+| Barrio fino (casa con piscina) | En el juego |
+| Centro comercial (puerta giratoria) | En el juego |
+| Estadio (puerta de las gradas) | En el juego |
+| Terminal de buses interprovincial (sala de espera) | En el juego |
 | Temáticos (espacio y aliens, gatitos…) | Idea futura |
 
 ## 4. Arquitectura
@@ -147,7 +171,8 @@ src/
     registry.ts        Lista de puzzles
     coches/
       config.ts        Vehículos, colores y dificultades
-      index.ts         Monta la pantalla del puzzle
+      index.ts         Rutas del puzzle (#/coches, #/coches/niveles, #/coches/12)
+      progress.ts      Progreso guardado: nivel alcanzado, récords y poderes
       logic/           Reglas puras, con pruebas
         engine.ts      Mover, aparcar, subir pasajeros, ganar y perder
         generator.ts   Crea niveles con solución garantizada
@@ -158,7 +183,9 @@ src/
         environments.ts Ambientes: Calle, Muelle y Plaza, de día y de noche
         route.ts       Recorridos suaves de vehículos y personas
         scene.ts       Escena: aparcamiento, huecos, fila y animaciones
-        screen.ts      Pantalla de juego, botones y ventanas
+        screen.ts      Pantalla de juego, poderes, botones y ventanas
+        levels.ts      Pantalla de niveles y récords
+        cover.ts       Ilustración para la portada
         feedback.ts    Sonidos y vibración
 ```
 
@@ -175,8 +202,9 @@ src/
 | 0 | Diseño, base del proyecto como PWA y publicación automática | ✅ |
 | 1 | Lógica de Coches: modelo, salida de vehículos, huecos, subida de pasajeros, ganar y perder, deshacer; con pruebas | ✅ |
 | 2 | Prototipo jugable: generador de niveles infinitos con solución garantizada, dibujo, toques, animaciones, pistas, deshacer, inicio de nivel, día y noche (Calle), sonidos y vibración | ✅ |
-| 3 | Ajustes tras probarlo en el iPhone: rutas por los carriles, retroceso al salir, choque real, proporciones, escala, tres ambientes, fila con rama, hueco extra, confirmar reinicio, récords guardados | ✅ en revisión |
-| 4 | Pantalla de niveles y récords, más ambientes, sonidos más trabajados, poderes | Siguiente |
+| 3 | Ajustes tras probarlo en el iPhone: rutas por los carriles, retroceso al salir, choque real, proporciones, escala, tres ambientes, fila con rama, hueco extra, confirmar reinicio, récords guardados | ✅ |
+| 4 | Portada, pantalla de niveles y récords, poderes (hueco, VIP, ordenar), coches ocultos, niveles especiales, seis ambientes nuevos, acelerar manteniendo el dedo | ✅ en revisión |
+| 5 | Ajustar la dificultad jugando, sonidos más trabajados, más poderes y especiales, segundo puzzle | Siguiente |
 | 5 | Más ambientes y segundo puzzle de la colección | |
 
 ## 6. Decisiones tomadas
@@ -184,5 +212,6 @@ src/
 - **Progresión:** niveles en orden (1, 2, 3…) con la dificultad de cada uno **al azar**, sin patrón fijo, para que sorprenda. La semilla del nivel decide su dificultad, así que el "Nivel 42" es siempre el mismo.
 - **Huecos:** fijos según la dificultad. Más adelante podrían llegar "poderes" que se desbloquean jugando.
 - **Vehículo bloqueado:** avanza hasta donde choca y vuelve a su sitio, sin castigo.
-- **Huecos llenos:** se puede desbloquear un hueco más, gratis, hasta 8.
+- **Huecos llenos:** se puede usar el poder Hueco extra (hasta 8 huecos).
+- **Poderes:** 10 de cada uno al empezar, +1 de cada uno al superar un nivel por primera vez (repetir niveles no da poderes, para que no se puedan acumular sin fin).
 - **Sonidos y vibración suave:** sí, y se pueden desactivar en ajustes.

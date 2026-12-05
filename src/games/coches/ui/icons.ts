@@ -8,6 +8,14 @@ export const ICON = {
   undo: stroke('M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3'),
   hint: stroke('M9 18h6M10 22h4M12 2a7 7 0 00-4 12.7V17h8v-2.3A7 7 0 0012 2z'),
   restart: stroke('M3 12a9 9 0 109-9 9.7 9.7 0 00-6.7 2.8L3 8M3 3v5h5'),
+  hueco: stroke('M8 3h8a2 2 0 012 2v14a2 2 0 01-2 2H8a2 2 0 01-2-2V5a2 2 0 012-2zM12 9v6M9 12h6'),
+  vip: stroke('M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5L3 8z'),
+  ordenar: stroke('M4 7h11M4 7l3-3M4 7l3 3M20 17H9M20 17l-3-3M20 17l-3 3'),
+  levels: stroke('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'),
+  play: `<svg viewBox="0 0 24 24" aria-hidden="true" class="ico fill"><path d="M8 5.5v13a1 1 0 001.5.9l10.4-6.5a1 1 0 000-1.8L9.5 4.6A1 1 0 008 5.5z"/></svg>`,
+  lock: stroke('M6 11h12v10H6zM8.5 11V8a3.5 3.5 0 017 0v3'),
+  check: stroke('M5 12.5l4.5 4.5L19 7'),
+  fast: `<svg viewBox="0 0 24 24" aria-hidden="true" class="ico fill"><path d="M3 6.5v11a.8.8 0 001.3.6l7.2-5.5a.8.8 0 000-1.2L4.3 5.9A.8.8 0 003 6.5zM12 6.5v11a.8.8 0 001.3.6l7.2-5.5a.8.8 0 000-1.2l-7.2-5.5a.8.8 0 00-1.3.6z"/></svg>`,
   person: `<svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>`,
 };
 
