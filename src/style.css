@@ -1,0 +1,84 @@
+:root {
+  --bg: #f2f1ec;
+  --surface: #ffffff;
+  --text: #2e3440;
+  --muted: #5f6672;
+  --line: rgba(40, 50, 60, 0.08);
+  --star: #f5b83d;
+  --star-off: #d3d6cf;
+  --fire: #ff7a45;
+  --radius: 20px;
+  font-family: 'DM Sans Variable', system-ui, -apple-system, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1f26;
+    --surface: #262b34;
+    --text: #eef0f4;
+    --muted: #a6adbb;
+    --line: rgba(255, 255, 255, 0.08);
+    --star-off: #4a505c;
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; overscroll-behavior: none; }
+body { user-select: none; -webkit-user-select: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+
+.screen {
+  max-width: 480px;
+  margin: 0 auto;
+  min-height: 100dvh;
+  padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px);
+}
+
+.hub-header { padding: 40px 4px 24px; }
+.hub-header h1 { margin: 0; font-size: 44px; font-weight: 800; letter-spacing: -0.02em; }
+.hub-header p { margin: 6px 0 0; color: var(--muted); }
+
+.game-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.game-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  border: 0;
+  border-radius: var(--radius);
+  padding: 20px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.game-card.soon { opacity: 0.6; }
+.game-name { font-size: 22px; font-weight: 800; }
+.game-tagline { color: var(--muted); font-size: 14px; }
+
+.topbar { display: flex; align-items: center; gap: 12px; }
+.topbar h1 { margin: 0; font-size: 22px; font-weight: 800; }
+.spacer { flex: 1; }
+.icon-btn {
+  width: 44px; height: 44px; border-radius: 50%; border: 0;
+  background: var(--surface); box-shadow: 0 0 0 1px var(--line);
+  display: grid; place-items: center;
+}
+.icon-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+.lead { color: var(--muted); }
+.tiers { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.tiers li {
+  display: grid; grid-template-columns: 96px auto 1fr; align-items: center; gap: 10px;
+  background: var(--surface); border-radius: 14px; padding: 12px 14px; box-shadow: 0 0 0 1px var(--line);
+}
+.tier-name { font-weight: 700; }
+.stars { display: flex; align-items: center; gap: 1px; }
+.star { width: 14px; height: 14px; fill: var(--star-off); }
+.star.on { fill: var(--star); }
+.fire { width: 16px; height: 16px; fill: var(--fire); }
+.chips { display: flex; gap: 2px; justify-content: flex-end; }
+.chips i { width: 7px; height: 14px; border-radius: 3px; display: block; }
