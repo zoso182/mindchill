@@ -15,5 +15,5 @@ export function stars(count: number, fire: boolean, size = 14): string {
   const star = (on: boolean) =>
     `<svg class="star${on ? ' on' : ''}" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></svg>`;
   const flame = `<svg class="fire" width="${size + 2}" height="${size + 2}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 3.5 4.5 5.5 4.5 10.5a4.5 4.5 0 01-9 0c0-2 1-3.4 2-4.4 0 1.7.8 2.9 2 3.4C11 8.5 11 5 12 2z"/></svg>`;
-  return `<span class="stars" aria-label="${count} estrellas${fire ? ' y fuego' : ''}">${[0, 1, 2, 3, 4].map((i) => star(i < count)).join('')}${fire ? flame : ''}</span>`;
+  return `<span class="stars" aria-label="${count} estrellas${fire ? ' y fuego' : ''}">${Array.from({ length: count }, () => star(true)).join('')}${fire ? flame : ''}</span>`;
 }

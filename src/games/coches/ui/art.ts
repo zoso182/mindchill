@@ -5,7 +5,7 @@ import { svg } from './svg';
 export const ART_SIZE: Record<VehicleKind, { w: number; l: number }> = {
   auto: { w: 28, l: 52 },
   van: { w: 32, l: 66 },
-  bus: { w: 32, l: 88 },
+  bus: { w: 32, l: 94 },
 };
 
 const DARK = 'rgba(28,32,48,';
@@ -25,8 +25,10 @@ export function drawVehicle(kind: VehicleKind, color: string): { art: SVGGElemen
   const halo = svg('rect', { class: 'halo', x: x0 - 6, y: y0 - 6, width: w + 12, height: l + 12, rx: r + 6 }, art);
   svg('rect', { x: x0 + 2, y: y0 + 3, width: w, height: l, rx: r, fill: 'rgba(0,0,0,.16)' }, art);
   if (kind === 'bus') {
-    svg('rect', { x: x0 - 4, y: y0 + 6, width: 6, height: 9, rx: 3, fill: `${DARK}.55)` }, art);
-    svg('rect', { x: -x0 - 2, y: y0 + 6, width: 6, height: 9, rx: 3, fill: `${DARK}.55)` }, art);
+    // Espejos del color del bus (con borde claro): se ven también de noche.
+    for (const mx of [x0 - 5, -x0 - 1]) {
+      svg('rect', { x: mx, y: y0 + 6, width: 6, height: 10, rx: 3, fill: color, stroke: `${LIGHT}.7)`, 'stroke-width': 1.2 }, art);
+    }
   }
   svg('rect', { x: x0, y: y0, width: w, height: l, rx: r, fill: color }, art);
 
@@ -50,7 +52,7 @@ export function drawVehicle(kind: VehicleKind, color: string): { art: SVGGElemen
   }
 
   const size = kind === 'auto' ? 12 : 16;
-  const top = kind === 'auto' ? 2 : kind === 'van' ? 34 : 48;
+  const top = kind === 'auto' ? 2 : kind === 'van' ? 34 : 52;
   svg(
     'path',
     {

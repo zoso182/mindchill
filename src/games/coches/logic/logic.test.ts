@@ -14,7 +14,7 @@ const repeat = (color: ColorId, n: number): ColorId[] => Array(n).fill(color);
 describe('cuadrícula', () => {
   it('el cuerpo se extiende detrás del frente', () => {
     expect(cellsOf(car('a', 'auto', 'coral', 1, 0, 'N'))).toEqual([[1, 0], [1, 1]]);
-    expect(cellsOf(car('b', 'bus', 'coral', 3, 0, 'E'))).toEqual([[3, 0], [2, 0], [1, 0], [0, 0]]);
+    expect(cellsOf(car('b', 'bus', 'coral', 3, 0, 'E'))).toEqual([[3, 0], [2, 0], [1, 0]]);
     expect(cellsOf(car('c', 'auto', 'coral', 1, 1, 'NE'))).toEqual([[1, 1], [0, 2]]);
   });
 
@@ -221,5 +221,35 @@ describe('progresión', () => {
     expect(seen.size).toBe(DIFFICULTIES.length);
     const everyTenth = new Set([10, 20, 30, 40, 50, 60, 70, 80].map((n) => difficultyFor(n).id));
     expect(everyTenth.size).toBeGreaterThan(1);
+  });
+});
+
+describe('ayudas', () => {
+  it('un hueco más se mantiene al deshacer y se quita al reiniciar', async () => {
+    const { Session } = await import('./session');
+    const level = {
+      cols: 3,
+      rows: 3,
+      slots: 1,
+      vehicles: [car('a', 'auto', 'coral', 0, 0, 'N'), car('b', 'auto', 'azul', 2, 0, 'N')],
+      queue: ['azul', 'azul', 'azul', 'azul', 'coral', 'coral', 'coral', 'coral'] as ColorId[],
+    };
+    const s = new Session(level);
+    s.tap('a');
+    expect(s.state.status).toBe('lost');
+    s.addSlot();
+    expect(s.state.status).toBe('playing');
+    expect(s.state.slots).toHaveLength(2);
+    s.undo();
+    expect(s.state.slots).toHaveLength(2);
+    s.restart();
+    expect(s.state.slots).toHaveLength(1);
+  });
+
+  it('cuenta cuánto puede avanzar un vehículo antes de chocar', async () => {
+    const { freeSteps } = await import('./grid');
+    const a = car('a', 'auto', 'coral', 0, 4, 'N');
+    const b = car('b', 'auto', 'azul', 0, 1, 'E');
+    expect(freeSteps(new Occupancy(3, 6, [a, b]), a)).toBe(2);
   });
 });

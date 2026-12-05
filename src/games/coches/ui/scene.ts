@@ -1,135 +1,139 @@
-import { COLORS, VEHICLES, type ColorId } from '../config';
-import { cellsOf } from '../logic/grid';
-import { DIRS, type GameState, type Vehicle } from '../logic/types';
+import { COLORS, VEHICLES } from '../config';
+import { cellsOf, freeSteps, Occupancy } from '../logic/grid';
 import type { GeneratedLevel } from '../logic/generator';
+import { DIRS, type GameState, type Vehicle } from '../logic/types';
 import { ART_SIZE, drawPerson, drawVehicle } from './art';
-import { DAY, drawCity, NIGHT, SCENE, type Theme } from './background';
-import { place, svg, wait, type Pose } from './svg';
+import { drawEnvironment } from './environments';
+import { LAYOUT, setSceneHeight } from './layout';
+import { heading, pathLength, smoothPath, spaced, unwrap, type Pt } from './route';
+import { place, poseTransform, svg, type Pose } from './svg';
 
 const HEX = new Map<string, string>(COLORS.map((c) => [c.id, c.hex]));
 const ANGLE: Record<string, number> = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 };
+const { bays: BAY, lot: LOT, lanes: LANES, laneY } = LAYOUT;
 
-const BAY = { w: 22, h: 50, gap: 10, tilt: 18, cy: 280, scale: 0.5 };
-const PERSON_GAP = 13;
+/** Velocidades, en unidades del dibujo por segundo. */
+const SPEED = { drive: 560, leave: 420 };
 
 interface VehicleEl {
+  v: Vehicle;
   g: SVGGElement;
   art: SVGGElement;
   halo: SVGRectElement;
-  departing?: boolean;
+}
+
+interface QueueSpot {
+  x: number;
+  y: number;
+  angle: number;
 }
 
 /**
- * Dibuja una partida y la anima. No conoce las reglas: recibe estados
- * (GameState) y mueve cada pieza a su sitio.
+ * Dibuja una partida y la anima. No conoce las reglas: la pantalla le pasa
+ * estados y le pide animaciones concretas (llegar al hueco, subir, irse…).
  */
 export class Scene {
   readonly root: SVGSVGElement;
   private bg = svg('g');
-  private bays = svg('g');
+  private baysLayer = svg('g');
   private lotLayer = svg('g');
   private people = svg('g');
+  private moving = svg('g');
   private top = svg('g');
-  private badges: SVGTextElement[] = [];
-  private tailLabel!: SVGTextElement;
+  private palette!: ReturnType<typeof drawEnvironment>;
+  private badges: { g: SVGGElement; text: SVGTextElement }[] = [];
+  private tail!: { g: SVGGElement; text: SVGTextElement };
   private vehicles = new Map<string, VehicleEl>();
   private persons = new Map<number, SVGGElement>();
-  private path: { x: number; y: number; angle: number }[] = [];
-  private theme: Theme = DAY;
+  private spots: QueueSpot[] = [];
   private cell = 20;
+  private vscale = 0.5;
   private origin = { x: 0, y: 0 };
   private totalQueue = 0;
-  private visible = 40;
-  private lastBayOfColor = new Map<ColorId, number>();
-  private slotsCount = 6;
+  private bayCount = 0;
+  private rate = 1;
+  private anims = new Set<Animation>();
 
   constructor() {
-    this.root = svg('svg', { viewBox: `0 0 ${SCENE.width} ${SCENE.height}`, class: 'scene', preserveAspectRatio: 'xMidYMid meet' });
-    this.root.append(this.bg, this.bays, this.people, this.lotLayer, this.top);
+    this.root = svg('svg', { viewBox: `0 0 ${LAYOUT.width} ${LAYOUT.height}`, class: 'scene', preserveAspectRatio: 'xMidYMid meet' });
+    this.root.append(this.bg, this.baysLayer, this.lotLayer, this.people, this.moving, this.top);
+    this.spots = queueSpots();
   }
 
-  /** Prepara la escena para un nivel nuevo. */
-  load(gen: GeneratedLevel, state: GameState): void {
-    const { level, difficulty } = gen;
-    this.theme = gen.night ? NIGHT : DAY;
-    for (const layer of [this.bg, this.bays, this.lotLayer, this.people, this.top]) layer.replaceChildren();
+  // ——— Preparación ———
+
+  /** `aspect` = alto / ancho del espacio disponible en pantalla. */
+  load(gen: GeneratedLevel, state: GameState, aspect: number): void {
+    const { level } = gen;
+    setSceneHeight(LAYOUT.width * aspect);
+    this.root.setAttribute('viewBox', `0 0 ${LAYOUT.width} ${LAYOUT.height}`);
+    for (const layer of [this.bg, this.baysLayer, this.lotLayer, this.people, this.moving, this.top]) layer.replaceChildren();
+    this.cancelAll();
     this.vehicles.clear();
     this.persons.clear();
-    this.lastBayOfColor.clear();
     this.totalQueue = level.queue.length;
-    this.slotsCount = level.slots;
+    this.bayCount = 0;
 
-    drawCity(this.bg, this.theme);
-    const { lot } = SCENE;
-    svg('rect', { x: lot.x, y: lot.y, width: lot.w, height: lot.h, rx: 18, fill: this.theme.lot, stroke: this.theme.lotEdge, 'stroke-width': 2 }, this.bg);
-
-    const innerW = lot.w - lot.pad * 2;
-    const innerH = lot.h - lot.pad * 2;
-    this.cell = Math.min(innerW / level.cols, innerH / level.rows);
+    this.palette = drawEnvironment(this.bg, gen.scenery, gen.night);
+    this.cell = Math.min(LOT.w / level.cols, LOT.h / level.rows, LAYOUT.maxCell);
+    this.vscale = (this.cell * 0.68) / 32;
     this.origin = {
-      x: lot.x + lot.pad + (innerW - this.cell * level.cols) / 2,
-      y: lot.y + lot.pad + (innerH - this.cell * level.rows) / 2,
+      x: LOT.x + (LOT.w - this.cell * level.cols) / 2,
+      y: LOT.y + (LOT.h - this.cell * level.rows) / 2,
     };
     svg('rect', {
-      x: this.origin.x,
-      y: this.origin.y,
-      width: this.cell * level.cols,
-      height: this.cell * level.rows,
-      rx: 8,
+      x: this.origin.x - 4,
+      y: this.origin.y - 4,
+      width: this.cell * level.cols + 8,
+      height: this.cell * level.rows + 8,
+      rx: 10,
       fill: 'none',
-      stroke: this.theme.lotLine,
-      'stroke-width': 1,
-      'stroke-dasharray': '4 4',
+      stroke: this.palette.lotLine,
+      'stroke-width': 1.5,
+      'stroke-dasharray': '5 5',
     }, this.bg);
 
+    const tailG = svg('g', { class: 'tail' }, this.top);
+    svg('rect', { x: -15, y: -9, width: 30, height: 18, rx: 9, fill: this.palette.label }, tailG);
+    const text = svg('text', { y: 3.5, 'text-anchor': 'middle', fill: this.palette.ground }, tailG);
+    tailG.setAttribute('transform', `translate(${LAYOUT.door.x} ${LAYOUT.door.y - 18})`);
+    this.tail = { g: tailG, text };
+
+    this.sync(state);
+  }
+
+  private layoutBays(count: number): void {
+    if (count === this.bayCount) return;
+    this.bayCount = count;
+    this.baysLayer.replaceChildren();
+    for (const b of this.badges) b.g.remove();
     this.badges = [];
-    for (let i = 0; i < level.slots; i++) {
+    for (let i = 0; i < count; i++) {
       const { x, y } = this.bayCenter(i);
       svg('rect', {
         x: -BAY.w / 2,
         y: -BAY.h / 2,
         width: BAY.w,
         height: BAY.h,
-        rx: 5,
+        rx: 6,
         fill: 'none',
-        stroke: this.theme.bay,
+        stroke: this.palette.bay,
         'stroke-width': 1.6,
         'stroke-dasharray': '4 3',
         transform: `translate(${x} ${y}) rotate(${BAY.tilt})`,
-      }, this.bays);
-      const badge = svg('text', { x: x + 8, y: y + BAY.h / 2 + 10, class: 'badge', fill: this.theme.label, 'text-anchor': 'middle' }, this.top);
-      this.badges.push(badge);
+      }, this.baysLayer);
+      // Contador sobre el vehículo aparcado: "subidos/capacidad".
+      const g = svg('g', { class: 'badge', transform: `translate(${x - 8} ${y + 34})` }, this.top);
+      svg('rect', { x: -11, y: -6, width: 22, height: 12, rx: 6, fill: 'rgba(30,34,42,.72)' }, g);
+      const text = svg('text', { y: 3, 'text-anchor': 'middle', fill: '#fff' }, g);
+      g.style.display = 'none';
+      this.badges.push({ g, text });
     }
-
-    this.visible = difficulty.visibleQueue;
-    this.path = queuePath(this.visible);
-    this.tailLabel = svg('text', { class: 'tail', fill: this.theme.label }, this.top);
-
-    this.render(state, true);
   }
 
-  private bayCenter(i: number): { x: number; y: number } {
-    const step = BAY.w + BAY.gap;
-    const total = this.slotsCount * step - BAY.gap;
-    return { x: (SCENE.width - total) / 2 + BAY.w / 2 + i * step, y: BAY.cy };
-  }
-
-  private lotPose(v: Vehicle): Pose {
-    const cells = cellsOf(v);
-    const [fx, fy] = cells[0];
-    const [bx, by] = cells[cells.length - 1];
-    const [dx, dy] = DIRS[v.dir];
-    const diag = dx !== 0 && dy !== 0 ? Math.SQRT2 : 1;
-    const len = (cells.length - 1) * this.cell * diag + this.cell * 0.84;
-    const width = this.cell * 0.74;
-    const size = ART_SIZE[v.kind];
-    return {
-      x: this.origin.x + ((fx + bx) / 2 + 0.5) * this.cell,
-      y: this.origin.y + ((fy + by) / 2 + 0.5) * this.cell,
-      angle: ANGLE[v.dir],
-      sx: width / size.w,
-      sy: len / size.l,
-    };
+  private bayCenter(i: number): Pt {
+    const total = (this.bayCount - 1) * BAY.step;
+    return { x: LAYOUT.width / 2 - total / 2 + i * BAY.step, y: BAY.cy };
   }
 
   private bayPose(i: number): Pose {
@@ -137,101 +141,260 @@ export class Scene {
     return { x, y, angle: BAY.tilt, sx: BAY.scale, sy: BAY.scale };
   }
 
-  private ensureVehicle(v: Vehicle, pose: Pose): VehicleEl {
+  /** Punto delante del hueco, sobre su eje, desde donde se entra o se sale. */
+  private bayApproach(i: number): Pt {
+    const b = this.bayCenter(i);
+    const a = (BAY.tilt * Math.PI) / 180;
+    return { x: b.x - Math.sin(a) * 30, y: b.y + Math.cos(a) * 30 };
+  }
+
+  private cellCenter(x: number, y: number): Pt {
+    return { x: this.origin.x + (x + 0.5) * this.cell, y: this.origin.y + (y + 0.5) * this.cell };
+  }
+
+  private lotPose(v: Vehicle): Pose {
+    const cells = cellsOf(v);
+    const f = this.cellCenter(...cells[0]);
+    const b = this.cellCenter(...cells[cells.length - 1]);
+    return { x: (f.x + b.x) / 2, y: (f.y + b.y) / 2, angle: ANGLE[v.dir], sx: this.vscale, sy: this.vscale };
+  }
+
+  private ensureVehicle(v: Vehicle): VehicleEl {
     let el = this.vehicles.get(v.id);
     if (!el) {
       const g = svg('g', { class: 'vehicle', 'data-id': v.id });
       const { art, halo } = drawVehicle(v.kind, HEX.get(v.color) ?? '#999');
       g.appendChild(art);
-      this.lotLayer.appendChild(g);
-      el = { g, art, halo };
+      el = { v, g, art, halo };
       this.vehicles.set(v.id, el);
-      place(g, pose, true);
     }
     return el;
   }
 
-  /** Coloca todas las piezas según el estado. */
-  render(state: GameState, instant = false): void {
+  /** Coloca todo al instante según el estado (al empezar, deshacer o reiniciar). */
+  sync(state: GameState): void {
+    this.cancelAll();
+    this.layoutBays(state.slots.length);
     const present = new Set<string>();
     for (const v of state.lot) {
-      const pose = this.lotPose(v);
-      const el = this.ensureVehicle(v, pose);
-      el.departing = false;
-      if (el.g.parentNode !== this.lotLayer) this.lotLayer.appendChild(el.g);
-      place(el.g, pose, instant);
+      const el = this.ensureVehicle(v);
+      this.lotLayer.appendChild(el.g);
+      place(el.g, this.lotPose(v), true);
       present.add(v.id);
     }
     state.slots.forEach((p, i) => {
-      const badge = this.badges[i];
-      if (!p) {
-        badge.textContent = '';
-        return;
-      }
-      const pose = this.bayPose(i);
-      const el = this.ensureVehicle(p.vehicle, pose);
-      el.departing = false;
-      if (el.g.parentNode !== this.top) this.top.insertBefore(el.g, this.top.firstChild);
-      place(el.g, pose, instant);
+      if (!p) return;
+      const el = this.ensureVehicle(p.vehicle);
+      this.moving.appendChild(el.g);
+      place(el.g, this.bayPose(i), true);
       present.add(p.vehicle.id);
-      badge.textContent = `${p.filled}/${VEHICLES[p.vehicle.kind].capacity}`;
-      this.lastBayOfColor.set(p.vehicle.color, i);
     });
     for (const [id, el] of this.vehicles) {
-      if (present.has(id) || el.departing) continue;
-      this.depart(id, el, instant);
-    }
-    this.renderPeople(state, instant);
-  }
-
-  private depart(id: string, el: VehicleEl, instant: boolean) {
-    el.departing = true;
-    if (instant) {
+      if (present.has(id)) continue;
       el.g.remove();
       this.vehicles.delete(id);
-      return;
     }
-    el.g.classList.add('leaving');
-    place(el.g, { x: SCENE.width + 60, y: SCENE.streetTop + 14, angle: 90, sx: BAY.scale, sy: BAY.scale });
-    setTimeout(() => {
-      if (this.vehicles.get(id) === el && el.departing) {
-        el.g.remove();
-        this.vehicles.delete(id);
-      }
-    }, 650);
+    this.updateBadges(state);
+    for (const g of this.persons.values()) g.remove();
+    this.persons.clear();
+    this.renderQueue(state, true);
   }
 
-  private renderPeople(state: GameState, instant: boolean) {
-    const boarded = this.totalQueue - state.queue.length;
-    const shown = Math.min(this.path.length, state.queue.length);
-    for (const [id, g] of this.persons) {
-      if (id >= boarded) continue;
-      this.persons.delete(id);
-      if (instant) {
-        g.remove();
-        continue;
-      }
-      const color = g.dataset.color as ColorId;
-      const bay = this.lastBayOfColor.get(color) ?? 0;
-      const { x, y } = this.bayCenter(bay);
-      g.classList.add('boarding');
-      place(g, { x, y, angle: 0, sx: 0.3, sy: 0.3 });
-      setTimeout(() => g.remove(), 260);
+  updateBadges(state: GameState): void {
+    state.slots.forEach((p, i) => {
+      this.setBadge(i, p ? `${p.filled}/${VEHICLES[p.vehicle.kind].capacity}` : '');
+    });
+  }
+
+  private setBadge(i: number, label: string): void {
+    const badge = this.badges[i];
+    if (!badge) return;
+    badge.text.textContent = label;
+    badge.g.style.display = label ? '' : 'none';
+  }
+
+  // ——— Animaciones ———
+
+  get speed(): number {
+    return this.rate;
+  }
+
+  /** Acelera las animaciones en curso (cuando el jugador ya tocó otra cosa). */
+  hurry(rate: number): void {
+    this.rate = rate;
+    this.root.style.setProperty('--rate', String(rate));
+    for (const a of this.anims) a.playbackRate = rate;
+  }
+
+  private cancelAll(): void {
+    for (const a of this.anims) a.cancel();
+    this.anims.clear();
+  }
+
+  /** Anima una pieza con fotogramas de pose; al terminar queda en la última. */
+  private animate(el: SVGGraphicsElement, frames: (Pose & { offset?: number; opacity?: number })[], duration: number, opts: KeyframeAnimationOptions = {}): Promise<void> {
+    const keyframes: Keyframe[] = frames.map((f) => ({
+      transform: poseTransform(f),
+      ...(f.offset !== undefined ? { offset: f.offset } : {}),
+      ...(f.opacity !== undefined ? { opacity: f.opacity } : {}),
+    }));
+    const last = frames[frames.length - 1];
+    el.style.transition = 'none';
+    el.style.transform = poseTransform(last);
+    const anim = el.animate(keyframes, { duration, fill: 'backwards', ...opts });
+    anim.playbackRate = this.rate;
+    this.anims.add(anim);
+    const done = () => {
+      this.anims.delete(anim);
+      el.style.transition = '';
+    };
+    return anim.finished.then(done, done);
+  }
+
+  /** Fotogramas para recorrer un camino de frente (o marcha atrás), escalando de `s0` a `s1`. */
+  private along(points: Pt[], s0: number, s1: number, reverse = false): (Pose & { offset: number })[] {
+    const total = pathLength(points) || 1;
+    const angles: number[] = [];
+    for (let i = 0; i < points.length; i++) {
+      const a = points[Math.max(0, i - 1)];
+      const b = points[Math.min(points.length - 1, Math.max(1, i))];
+      angles.push(heading(b.x - a.x, b.y - a.y) + (reverse ? 180 : 0));
     }
+    const smooth = unwrap(angles);
+    let acc = 0;
+    return points.map((p, i) => {
+      if (i > 0) acc += Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y);
+      const t = acc / total;
+      const s = s0 + (s1 - s0) * t;
+      return { x: p.x, y: p.y, angle: smooth[i], sx: s, sy: s, offset: t };
+    });
+  }
+
+  /**
+   * El vehículo sale del aparcamiento de frente y da la vuelta por los
+   * carriles laterales hasta su hueco.
+   */
+  async driveToBay(v: Vehicle, slot: number, slotCount: number): Promise<void> {
+    this.layoutBays(slotCount);
+    const el = this.ensureVehicle(v);
+    this.moving.appendChild(el.g);
+    const start = this.lotPose(v);
+    const route = smoothPath([{ x: start.x, y: start.y }, ...this.routeToBay(v, slot)], 18);
+    const frames = this.along(route, this.vscale, BAY.scale);
+    // Se mantiene el ángulo de partida (los primeros puntos son rectos).
+    frames[0].angle = start.angle + Math.round((frames[1].angle - start.angle) / 360) * 360;
+    const length = pathLength(route);
+    await this.animate(el.g, frames, Math.min(1900, Math.max(750, (length / SPEED.drive) * 1000)), { easing: 'ease-in-out' });
+  }
+
+  private routeToBay(v: Vehicle, slot: number): Pt[] {
+    const start = this.lotPose(v);
+    const [dx0, dy0] = DIRS[v.dir];
+    const n = Math.hypot(dx0, dy0);
+    const dx = dx0 / n;
+    const dy = dy0 / n;
+    const left = this.origin.x - 6;
+    const right = LAYOUT.width - left;
+    const top = LOT.y - 8;
+    const bottom = LOT.y + LOT.h + 6;
+    const tx = dx > 0 ? (right - start.x) / dx : dx < 0 ? (left - start.x) / dx : Infinity;
+    const ty = dy > 0 ? (bottom - start.y) / dy : dy < 0 ? (top - start.y) / dy : Infinity;
+    const at = (t: number): Pt => ({ x: start.x + dx * t, y: start.y + dy * t });
+    const pts: Pt[] = [];
+    if (ty <= tx && dy < 0) {
+      // Sale por arriba: directo al carril de la calle.
+      const p = at((laneY - start.y) / dy);
+      pts.push({ x: Math.min(LANES.right, Math.max(LANES.left, p.x)), y: laneY });
+    } else if (ty <= tx && dy > 0) {
+      // Sale por abajo: carril de abajo y luego el lateral más cercano al hueco.
+      const p = at((LANES.bottom - start.y) / dy);
+      const x = Math.min(LANES.right, Math.max(LANES.left, p.x));
+      pts.push({ x, y: LANES.bottom });
+      const side = this.bayCenter(slot).x < x ? LANES.left : LANES.right;
+      pts.push({ x: side, y: LANES.bottom }, { x: side, y: laneY });
+    } else {
+      // Sale por un lado: carril lateral hacia arriba.
+      const side = dx < 0 ? LANES.left : LANES.right;
+      const p = at((side - start.x) / dx);
+      pts.push({ x: side, y: Math.min(LANES.bottom, Math.max(laneY + 30, p.y)) }, { x: side, y: laneY });
+    }
+    const approach = this.bayApproach(slot);
+    const from = pts[pts.length - 1];
+    const towards = Math.sign(approach.x - from.x) || 1;
+    pts.push({ x: approach.x - towards * 4, y: laneY }, approach, this.bayCenter(slot));
+    return pts;
+  }
+
+  /** Vehículo lleno: retrocede, gira y se va por la calle. */
+  depart(vehicleId: string, slot: number, delay = 0): void {
+    const el = this.vehicles.get(vehicleId);
+    if (!el) return;
+    this.vehicles.delete(vehicleId);
+    const b = this.bayCenter(slot);
+    const a = this.bayApproach(slot);
+    const s = BAY.scale;
+    const r = { x: a.x - 16, y: laneY };
+    const out = { x: LAYOUT.width + 50, y: laneY };
+    const legs = [Math.hypot(a.x - b.x, a.y - b.y), Math.hypot(r.x - a.x, r.y - a.y), out.x - r.x];
+    const total = legs[0] + legs[1] + legs[2];
+    const frames = [
+      { x: b.x, y: b.y, angle: BAY.tilt, sx: s, sy: s, offset: 0 },
+      { x: a.x, y: a.y, angle: BAY.tilt, sx: s, sy: s, offset: legs[0] / total },
+      { x: r.x, y: r.y, angle: 90, sx: s, sy: s, offset: (legs[0] + legs[1]) / total },
+      { x: out.x, y: out.y, angle: 90, sx: s, sy: s, offset: 1 },
+    ];
+    void this.animate(el.g, frames, (total / SPEED.leave) * 1000 + 250, { delay, easing: 'ease-in' }).then(() => el.g.remove());
+  }
+
+  /**
+   * Sube la primera persona de la fila al vehículo del hueco `slot`.
+   * `state` es el estado después de subir.
+   */
+  boardOne(state: GameState, slot: number, departedId: string | null): number {
+    const boarded = this.totalQueue - state.queue.length;
+    const id = boarded - 1;
+    const person = this.persons.get(id);
+    const walk = 380;
+    if (person) {
+      this.persons.delete(id);
+      const from = this.spots[0];
+      const to = this.bayCenter(slot);
+      const ps = LAYOUT.personScale;
+      const angle = heading(to.x - from.x, to.y - from.y);
+      void this.animate(person, [
+        { x: from.x, y: from.y, angle: from.angle, sx: ps, sy: ps, opacity: 1 },
+        { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, angle, sx: ps, sy: ps, opacity: 1, offset: 0.55 },
+        { x: to.x, y: to.y, angle, sx: 0.5, sy: 0.5, opacity: 0 },
+      ], walk, { easing: 'ease-in' }).then(() => person.remove());
+    }
+    this.renderQueue(state, false);
+    // El número del hueco cambia cuando la persona llega.
+    const parked = state.slots[slot];
+    const vehicle = this.vehicles.get(departedId ?? '');
+    const cap = parked ? VEHICLES[parked.vehicle.kind].capacity : vehicle ? VEHICLES[vehicle.v.kind].capacity : 0;
+    setTimeout(() => this.setBadge(slot, parked ? `${parked.filled}/${cap}` : ''), walk / this.rate);
+    if (departedId) this.depart(departedId, slot, walk);
+    return walk;
+  }
+
+  private renderQueue(state: GameState, instant: boolean): void {
+    const boarded = this.totalQueue - state.queue.length;
+    const shown = Math.min(this.spots.length, state.queue.length);
+    const ps = LAYOUT.personScale;
     for (let i = 0; i < shown; i++) {
       const id = boarded + i;
-      const p = this.path[i];
-      const pose = { x: p.x, y: p.y, angle: p.angle };
+      const spot = this.spots[i];
+      const pose = { x: spot.x, y: spot.y, angle: spot.angle, sx: ps, sy: ps };
       let g = this.persons.get(id);
       if (!g) {
         const color = state.queue[i];
         g = svg('g', { class: 'person' });
-        g.dataset.color = color;
         g.appendChild(drawPerson(HEX.get(color) ?? '#999'));
         this.people.appendChild(g);
         this.persons.set(id, g);
         place(g, pose, true);
-        if (!instant) g.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
+        // Los nuevos aparecen suavemente al final de la fila, junto a la puerta.
+        if (!instant) g.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
       } else {
         place(g, pose, instant);
       }
@@ -243,49 +406,49 @@ export class Scene {
       }
     }
     const rest = state.queue.length - shown;
-    const last = this.path[Math.max(0, shown - 1)];
-    this.tailLabel.textContent = rest > 0 ? `+${rest}` : '';
-    if (last) {
-      this.tailLabel.setAttribute('x', String(Math.min(last.x + 12, SCENE.width - 22)));
-      this.tailLabel.setAttribute('y', String(last.y - 10));
-    }
+    this.tail.text.textContent = `+${rest}`;
+    this.tail.g.style.display = rest > 0 ? '' : 'none';
   }
 
-  /** Primera parte de la salida: el vehículo avanza recto hasta dejar el aparcamiento. */
-  async driveOut(v: Vehicle): Promise<void> {
+  /**
+   * Vehículo bloqueado: avanza hasta donde choca, rebota y vuelve.
+   * El que estorba se sacude.
+   */
+  async bump(v: Vehicle, blockerId: string | null, state: GameState): Promise<void> {
     const el = this.vehicles.get(v.id);
     if (!el) return;
-    this.top.appendChild(el.g);
-    const start = this.lotPose(v);
     const [dx, dy] = DIRS[v.dir];
-    const norm = Math.hypot(dx, dy);
-    const { lot } = SCENE;
-    let t = 0;
-    const step = 6;
-    while (t < 900) {
-      const x = start.x + (dx / norm) * t;
-      const y = start.y + (dy / norm) * t;
-      if (x < lot.x - 10 || x > lot.x + lot.w + 10 || y < lot.y - 10 || y > lot.y + lot.h + 10) break;
-      t += step;
+    const step = this.cell * Math.hypot(dx, dy);
+    const k = freeSteps(new Occupancy(state.cols, state.rows, state.lot), v);
+    const n = VEHICLES[v.kind].length;
+    const half = (ART_SIZE[v.kind].l * this.vscale) / 2;
+    const frontGap = half - ((n - 1) / 2) * step;
+    // Sin vehículo delante (no hay hueco libre): solo un amago corto.
+    const d = blockerId ? Math.max(3, (k + 1) * step - this.cell * 0.4 - frontGap) : 6;
+    const local = d / this.vscale;
+    const duration = 260 + d * 3.2;
+    const hit = (duration * 0.55) / this.rate;
+    const anim = el.art.animate(
+      [
+        { transform: 'translate(0,0)', easing: 'ease-in' },
+        { transform: `translate(0,${-local}px)`, offset: 0.55, easing: 'ease-out' },
+        { transform: `translate(0,${-local + 4 / this.vscale}px)`, offset: 0.68, easing: 'ease-in-out' },
+        { transform: 'translate(0,0)' },
+      ],
+      { duration },
+    );
+    anim.playbackRate = this.rate;
+    this.anims.add(anim);
+    const blocker = blockerId ? this.vehicles.get(blockerId) : undefined;
+    if (blocker) {
+      const shake = blocker.art.animate(
+        [{ transform: 'rotate(0)' }, { transform: 'rotate(-5deg)' }, { transform: 'rotate(4deg)' }, { transform: 'rotate(0)' }],
+        { duration: 240, delay: hit },
+      );
+      this.anims.add(shake);
     }
-    el.g.classList.add('driving');
-    place(el.g, { ...start, x: start.x + (dx / norm) * t, y: start.y + (dy / norm) * t });
-    await wait(Math.min(260, 90 + t * 0.6));
-    el.g.classList.remove('driving');
-  }
-
-  /** Amago: el vehículo bloqueado avanza un poco y vuelve; el que bloquea tiembla. */
-  nudge(vehicleId: string, blockerId: string): void {
-    const el = this.vehicles.get(vehicleId);
-    const blocker = this.vehicles.get(blockerId);
-    el?.art.animate(
-      [{ transform: 'translate(0,0)' }, { transform: 'translate(0,-7px)' }, { transform: 'translate(0,0)' }],
-      { duration: 260, easing: 'ease-out' },
-    );
-    blocker?.art.animate(
-      [{ transform: 'rotate(0)' }, { transform: 'rotate(-4deg)' }, { transform: 'rotate(4deg)' }, { transform: 'rotate(0)' }],
-      { duration: 260, delay: 90 },
-    );
+    await new Promise<void>((r) => setTimeout(r, hit));
+    void anim.finished.finally(() => this.anims.delete(anim));
   }
 
   /** Resalta un vehículo (pista). */
@@ -294,66 +457,65 @@ export class Scene {
     el?.halo.animate([{ opacity: 0 }, { opacity: 0.95 }, { opacity: 0 }], { duration: 700, iterations: 3 });
   }
 
-  /** ¿Qué vehículo del aparcamiento está bajo el dedo? (Con margen, para dedos grandes.) */
+  /** ¿Qué vehículo del aparcamiento está bajo el dedo? El más cercano a su eje. */
   vehicleAt(clientX: number, clientY: number, state: GameState): string | null {
+    const ctm = this.root.getScreenCTM();
+    if (!ctm) return null;
     const pt = this.root.createSVGPoint();
     pt.x = clientX;
     pt.y = clientY;
-    const ctm = this.root.getScreenCTM();
-    if (!ctm) return null;
     const p = pt.matrixTransform(ctm.inverse());
     let best: { id: string; d: number } | null = null;
     for (const v of state.lot) {
-      for (const [cx, cy] of cellsOf(v)) {
-        const x = this.origin.x + (cx + 0.5) * this.cell;
-        const y = this.origin.y + (cy + 0.5) * this.cell;
-        const d = Math.hypot(p.x - x, p.y - y);
-        if (d < this.cell * 0.9 && (!best || d < best.d)) best = { id: v.id, d };
-      }
+      const pose = this.lotPose(v);
+      const half = (ART_SIZE[v.kind].l * this.vscale) / 2;
+      const a = (pose.angle * Math.PI) / 180;
+      const ux = Math.sin(a);
+      const uy = -Math.cos(a);
+      const t = Math.max(-half, Math.min(half, (p.x - pose.x) * ux + (p.y - pose.y) * uy));
+      const d = Math.hypot(p.x - (pose.x + ux * t), p.y - (pose.y + uy * t)) - (ART_SIZE[v.kind].w * this.vscale) / 2;
+      if (d < this.cell * 0.45 && (!best || d < best.d)) best = { id: v.id, d };
     }
     return best?.id ?? null;
   }
 }
 
-/** Camino de la fila: zigzag con curvas, empezando junto a los huecos. */
-function queuePath(count: number): { x: number; y: number; angle: number }[] {
-  const pts: [number, number][] = [];
-  const line = (x1: number, y1: number, x2: number, y2: number) => {
-    const n = Math.ceil(Math.hypot(x2 - x1, y2 - y1));
-    for (let i = 0; i <= n; i++) pts.push([x1 + ((x2 - x1) * i) / n, y1 + ((y2 - y1) * i) / n]);
+/**
+ * Sitios de la fila, empezando por la primera persona (frente a los huecos,
+ * mirando al aparcamiento). Sube en vertical y luego zigzaguea hasta la puerta.
+ */
+function queueSpots(): QueueSpot[] {
+  const pts: Pt[] = [];
+  const line = (x: number, y: number) => {
+    const from = pts[pts.length - 1] ?? { x, y };
+    const n = Math.max(1, Math.ceil(Math.hypot(x - from.x, y - from.y)));
+    for (let i = pts.length ? 1 : 0; i <= n; i++) pts.push({ x: from.x + ((x - from.x) * i) / n, y: from.y + ((y - from.y) * i) / n });
   };
   const arc = (cx: number, cy: number, r: number, a0: number, a1: number) => {
     const n = Math.ceil((Math.abs(a1 - a0) * r * Math.PI) / 180);
-    for (let i = 0; i <= n; i++) {
+    for (let i = 1; i <= n; i++) {
       const a = ((a0 + ((a1 - a0) * i) / n) * Math.PI) / 180;
-      pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+      pts.push({ x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) });
     }
   };
-  const left = 30;
-  const right = 360;
-  const gapY = 26;
-  let y = 216;
-  let toRight = true;
-  for (let row = 0; row < 6; row++) {
-    if (toRight) line(left, y, right, y);
-    else line(right, y, left, y);
-    const cx = toRight ? right : left;
-    if (toRight) arc(cx, y - gapY / 2, gapY / 2, 90, -90);
-    else arc(cx, y - gapY / 2, gapY / 2, 90, 270);
-    y -= gapY;
-    toRight = !toRight;
-  }
-  const out: [number, number][] = [pts[0]];
-  let acc = 0;
-  for (let i = 1; i < pts.length && out.length < count; i++) {
-    acc += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-    if (acc >= PERSON_GAP) {
-      out.push(pts[i]);
-      acc = 0;
-    }
-  }
-  return out.map(([x, y], i) => {
-    const [tx, ty] = i === 0 ? [2 * x - out[1][0], 2 * y - out[1][1]] : out[i - 1];
-    return { x, y, angle: (Math.atan2(ty - y, tx - x) * 180) / Math.PI + 90 };
+  const { queueHead: h, door } = LAYOUT;
+  const L = 32;
+  const R = 358;
+  line(h.x, h.y);
+  line(h.x, 152);
+  arc(h.x + 12, 152, 12, 180, 270);
+  line(R, 140);
+  arc(R, 129, 11, 90, -90);
+  line(L, 118);
+  arc(L, 107, 11, 90, 270);
+  line(R, 96);
+  arc(R, 85, 11, 90, -90);
+  line(L, 74);
+  line(door.x, door.y + 8);
+  const out = spaced(pts, LAYOUT.personGap);
+  return out.map((p, i) => {
+    // Cada persona mira hacia donde avanza la fila (hacia la anterior).
+    const prev = i === 0 ? { x: p.x, y: p.y + 10 } : out[i - 1];
+    return { x: p.x, y: p.y, angle: heading(prev.x - p.x, prev.y - p.y) };
   });
 }

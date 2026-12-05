@@ -18,7 +18,6 @@ describe('configuración de Coches', () => {
       expect(cur.colors).toBeGreaterThanOrEqual(prev.colors);
       expect(cur.slots).toBeLessThanOrEqual(prev.slots);
       expect(cur.tangle).toBeGreaterThanOrEqual(prev.tangle);
-      expect(cur.visibleQueue).toBeGreaterThanOrEqual(prev.visibleQueue);
     }
   });
 

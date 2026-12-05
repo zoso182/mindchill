@@ -71,3 +71,24 @@ export function exitBlocker(occ: Occupancy, v: Vehicle): string | null {
     if (other !== undefined && other !== v.id) return other;
   }
 }
+
+/**
+ * Cuántas celdas libres puede avanzar el vehículo antes de chocar
+ * (para animar el choque justo donde ocurre).
+ */
+export function freeSteps(occ: Occupancy, v: Vehicle): number {
+  const [dx, dy] = DIRS[v.dir];
+  let x = v.x;
+  let y = v.y;
+  let steps = 0;
+  for (;;) {
+    const crossing = occ.diagonalBlocker(x, y, dx, dy);
+    if (crossing !== undefined && crossing !== v.id) return steps;
+    x += dx;
+    y += dy;
+    if (!occ.inside(x, y)) return steps;
+    const other = occ.at(x, y);
+    if (other !== undefined && other !== v.id) return steps;
+    steps++;
+  }
+}
