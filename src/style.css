@@ -349,3 +349,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .coach-ico { float: right; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--pc) 18%, transparent); color: var(--pc); }
 .coach-ico .ico { width: 22px; height: 22px; }
 .power-btn[hidden] { display: none; }
+
+/* Opciones de la portada. */
+.hub .overlay { position: fixed; z-index: 10; }
+.hub .sheet { --p-surface: rgba(38, 43, 52, 0.96); }
+.primary.danger { background: #e5484d; color: #fff; }

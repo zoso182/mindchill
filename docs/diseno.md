@@ -118,7 +118,7 @@ Ideas descartadas: congelar (no hay reloj que presione) y cambiar personas de la
 
 ### 2.8 Pantallas
 
-1. **Portada de la colección.** Saludo, logo, tarjeta grande de Coches con ilustración, progreso, botón para seguir y acceso a Niveles; tarjetas de "Próximamente".
+1. **Portada de la colección.** Saludo, logo, tarjeta grande de Coches con ilustración, progreso, botón para seguir y acceso a Niveles; tarjetas de "Próximamente". Botón de opciones arriba: empezar cada puzzle desde cero por separado (con confirmación; los ajustes de sonido y vibración se mantienen).
 1. **Niveles.** Continuar la aventura, contador de niveles superados y de poderes, y la cuadrícula de niveles (color por dificultad, récord de cada uno, una estrella celeste en los especiales). Se puede repetir cualquier nivel desbloqueado.
 2. **Inicio de nivel.** Ambiente, número de nivel, estrellas de su dificultad (solo las que tiene; GOAT con fuego), nombre de la dificultad, aviso si es especial o tiene ocultos, candados o niebla, y botón Jugar.
 3. **Juego.**

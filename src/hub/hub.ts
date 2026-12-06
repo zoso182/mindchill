@@ -1,6 +1,7 @@
 import type { PuzzleGame } from '../core/game';
 
 const PLAY = `<svg viewBox="0 0 24 24" aria-hidden="true" class="ico fill"><path d="M8 5.5v13a1 1 0 001.5.9l10.4-6.5a1 1 0 000-1.8L9.5 4.6A1 1 0 008 5.5z"/></svg>`;
+const OPTIONS = `<svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M14 4v6M8 14v6"/></svg>`;
 const GRID = `<svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>`;
 
 /** Formas de los puzzles que vendrán: solo una pista visual, sin nombre aún. */
@@ -21,6 +22,8 @@ export function renderHub(root: HTMLElement, games: readonly PuzzleGame[], go: (
           <p class="hub-greeting">${greeting}</p>
           <h1>MindChill</h1>
         </div>
+        <span class="spacer"></span>
+        <button class="icon-btn" data-options aria-label="Opciones">${OPTIONS}</button>
       </header>
       <ul class="game-list">
         ${games
@@ -49,12 +52,50 @@ export function renderHub(root: HTMLElement, games: readonly PuzzleGame[], go: (
         ${SOON.map((art) => `<li class="soon-card">${art}<span>Nuevo puzzle</span></li>`).join('')}
       </ul>
       <p class="hub-foot">Hecho con calma · Tu progreso se guarda en este dispositivo</p>
+      <div class="overlay" hidden></div>
     </section>`;
+  const overlay = root.querySelector<HTMLElement>('.overlay')!;
+  const open = (html: string) => {
+    overlay.innerHTML = `<div class="sheet">${html}</div>`;
+    overlay.hidden = false;
+  };
+  const close = () => {
+    overlay.hidden = true;
+    overlay.innerHTML = '';
+  };
+  const showOptions = () =>
+    open(`
+      <h2>Opciones</h2>
+      <p class="muted">Empieza un puzzle desde cero: nivel 1, sin récords y con los poderes iniciales.</p>
+      ${games.map((g) => `<button class="secondary" data-reset="${g.id}">Empezar ${g.name} desde cero</button>`).join('')}
+      <button class="primary" data-close>Cerrar</button>`);
+  const confirmReset = (g: PuzzleGame) =>
+    open(`
+      <h2>¿Empezar ${g.name} desde cero?</h2>
+      <p class="muted">Se borran tus niveles, récords y poderes de ${g.name}. No se puede deshacer.</p>
+      <div class="row">
+        <button class="secondary" data-close>Cancelar</button>
+        <button class="primary danger" data-confirm="${g.id}">Borrar</button>
+      </div>`);
   for (const g of games) root.querySelector(`[data-id="${g.id}"] .game-cover`)!.appendChild(g.cover());
   const onClick = (e: Event) => {
-    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-go]');
+    const el = e.target as HTMLElement;
+    if (el.closest('[data-options]')) return showOptions();
+    if (el.closest('[data-close]') || el === overlay) return close();
+    const reset = el.closest<HTMLElement>('[data-reset]');
+    if (reset) return confirmReset(games.find((g) => g.id === reset.dataset.reset)!);
+    const confirm = el.closest<HTMLElement>('[data-confirm]');
+    if (confirm) {
+      games.find((g) => g.id === confirm.dataset.confirm)!.reset();
+      // Se vuelve a pintar la portada con el progreso nuevo.
+      root.removeEventListener('click', onClick);
+      cleanup = renderHub(root, games, go);
+      return;
+    }
+    const btn = el.closest<HTMLElement>('[data-go]');
     if (btn) go(btn.dataset.go!);
   };
   root.addEventListener('click', onClick);
-  return () => root.removeEventListener('click', onClick);
+  let cleanup = () => root.removeEventListener('click', onClick);
+  return () => cleanup();
 }
