@@ -88,6 +88,10 @@ describe('generador de niveles', () => {
       expect(playPlan(plan, createState(level)).status, `nivel ${n}`).toBe('won');
       if (special === 'diagonal') expect(level.vehicles.every((v) => v.dir.length === 2)).toBe(true);
       if (special === 'grandes') expect(level.vehicles.some((v) => v.kind === 'auto')).toBe(false);
+      if (special === 'lleno') {
+        const used = level.vehicles.reduce((sum, v) => sum + VEHICLES[v.kind].length, 0) + (level.obstacles ?? []).reduce((sum, o) => sum + o.w * o.h, 0);
+        expect(used / (level.cols * level.rows), `nivel ${n} lleno`).toBeGreaterThan(0.6);
+      }
     }
     expect([...seen].sort()).toEqual(['diagonal', 'grandes', 'lleno', 'misterio', 'niebla', 'obras']);
   });

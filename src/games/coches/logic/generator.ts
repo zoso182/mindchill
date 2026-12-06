@@ -39,7 +39,7 @@ export function generateLevel(number: number): GeneratedLevel {
   const difficulty = difficultyFor(number);
   const special = specialFor(number);
   const rules = withSpecial(difficulty, special);
-  const density = special === 'lleno' ? 0.62 : DENSITY;
+  const full = special === 'lleno';
   const [minV, maxV] = difficulty.vehicles;
   const palette = COLORS.slice(0, difficulty.colors).map((c) => c.id);
   // Extras (obstáculos, candados, niebla) con su propia semilla.
@@ -61,14 +61,16 @@ export function generateLevel(number: number): GeneratedLevel {
   // En "Aparcamiento lleno" se prueban todos los intentos y se queda el más lleno.
   for (let attempt = 0; attempt < 8 && (special === 'lleno' || placed.length < minV); attempt++) {
     const r = createRng(levelSeed(number) + attempt * 7919);
-    const target = Math.round((minV + r.int(maxV - minV + 1)) * (special === 'lleno' ? 1.7 : 1));
+    const target = Math.round((minV + r.int(maxV - minV + 1)) * (full ? 1.3 : 1));
     const kinds = Array.from({ length: obstacleCount }, () => r.pick(obstaclePool));
     const blockedCells = kinds.reduce((sum, k) => sum + OBSTACLES[k].w * OBSTACLES[k].h, 0);
-    const cells = Math.ceil((target * (special === 'grandes' ? 2.4 : 2.15)) / density) + blockedCells;
+    const cells = Math.ceil((target * (special === 'grandes' ? 2.4 : 2.15)) / DENSITY) + blockedCells;
     const c = Math.max(5, Math.round(Math.sqrt(cells * LOT_ASPECT)));
     const w = Math.max(6, Math.ceil(cells / c));
     const obs = placeObstacles(r, kinds, c, w);
-    const result = place(r, rules, c, w, target, palette, special === 'grandes', obs);
+    // "Aparcamiento lleno": se sigue metiendo vehículos mientras quepa alguno que pueda salir.
+    const result = place(r, rules, c, w, full ? c * w : target, palette, special === 'grandes', obs, full ? c * w * 300 : target * 400);
+    if (full) fillGaps(r, rules, result, c, w, palette, obs);
     if (result.length <= placed.length) continue;
     [rng, placed, cols, rows, obstacles] = [r, result, c, w, useful(result, obs, c, w)];
   }
@@ -197,7 +199,7 @@ export function levelLook(number: number): { night: boolean; scenery: SceneryId 
   return { night: true, scenery: rng.pick(SCENERIES) };
 }
 
-function place(rng: Rng, d: Difficulty, cols: number, rows: number, target: number, palette: ColorId[], bigOnly: boolean, obstacles: Obstacle[]): Vehicle[] {
+function place(rng: Rng, d: Difficulty, cols: number, rows: number, target: number, palette: ColorId[], bigOnly: boolean, obstacles: Obstacle[], maxTries = target * 400): Vehicle[] {
   const vehicles: Vehicle[] = [];
   const occ = new Occupancy(cols, rows, [], obstacles);
   const counts = new Map<ColorId, number>();
@@ -208,7 +210,6 @@ function place(rng: Rng, d: Difficulty, cols: number, rows: number, target: numb
   // Obstáculos que todavía no desvían a nadie: se buscan vehículos que choquen con ellos.
   const unhit = new Set(obstacles.map((o) => o.id));
   const hits = (v: Vehicle) => exitPath(occ, v).turns.filter((t) => unhit.has(t.obstacle)).length;
-  const maxTries = target * 400;
   let tries = 0;
   while (vehicles.length < target && tries < maxTries) {
     const kind = pickKind(rng, d, bigOnly);
@@ -241,6 +242,49 @@ function place(rng: Rng, d: Difficulty, cols: number, rows: number, target: numb
     for (let x = best.x + dx, y = best.y + dy; occ.inside(x, y); x += dx, y += dy) rays[y * cols + x]++;
   }
   return vehicles;
+}
+
+/**
+ * Rellena los huecos que quedan ("Aparcamiento lleno"). Cada vehículo nuevo
+ * se mete en el orden de colocación justo después del último que necesita
+ * pasar por sus celdas para salir: los que salen antes que él no lo cruzan,
+ * y él sale con los que quedan. La solución sigue garantizada.
+ */
+function fillGaps(rng: Rng, d: Difficulty, vehicles: Vehicle[], cols: number, rows: number, palette: ColorId[], obstacles: Obstacle[]): void {
+  const key = (x: number, y: number) => y * cols + x;
+  // Para cada celda: posición (en el orden) del último vehículo cuyo camino de salida la usa.
+  let lastUse = new Int16Array(cols * rows);
+  const recompute = () => {
+    lastUse = new Int16Array(cols * rows).fill(-1);
+    const occ = new Occupancy(cols, rows, [], obstacles);
+    vehicles.forEach((v, i) => {
+      occ.add(v);
+      for (const [x, y] of exitPath(occ, v).cells) lastUse[key(x, y)] = i;
+      for (const [x, y] of cellsOf(v)) lastUse[key(x, y)] = i;
+    });
+  };
+  recompute();
+  const taken = new Occupancy(cols, rows, vehicles, obstacles);
+  const counts = new Map<ColorId, number>();
+  for (const v of vehicles) counts.set(v.color, (counts.get(v.color) ?? 0) + VEHICLES[v.kind].capacity);
+  let next = vehicles.length + 1;
+  for (let tries = 0; tries < cols * rows * 60; tries++) {
+    const kind = pickKind(rng, d, false);
+    const color = rng.shuffle(palette).sort((a, b) => (counts.get(a) ?? 0) - (counts.get(b) ?? 0))[0];
+    const v: Vehicle = { id: `v${next}`, kind, color, x: rng.int(cols), y: rng.int(rows), dir: rng.pick(STRAIGHT) };
+    const cells = cellsOf(v);
+    if (cells.some(([x, y]) => !taken.inside(x, y) || taken.at(x, y) !== undefined)) continue;
+    // Va justo después del último que pasa por sus celdas.
+    const at = Math.max(...cells.map(([x, y]) => lastUse[key(x, y)])) + 1;
+    const before = new Occupancy(cols, rows, vehicles.slice(0, at), obstacles);
+    before.add(v);
+    if (exitPath(before, v).blocker !== null) continue;
+    vehicles.splice(at, 0, v);
+    taken.add(v);
+    counts.set(color, (counts.get(color) ?? 0) + VEHICLES[kind].capacity);
+    next++;
+    recompute();
+  }
 }
 
 function pickKind(rng: Rng, d: Difficulty, bigOnly: boolean): VehicleKind {

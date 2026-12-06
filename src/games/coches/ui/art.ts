@@ -128,7 +128,7 @@ export function drawVehicle(kind: VehicleKind, color: string, mystery = false): 
 
 /** Luz de sirena que destella, con su resplandor. */
 function siren(g: SVGGElement, x: number, y: number, color: string, alt: string): void {
-  svg('circle', { cx: x, cy: y, r: 9, fill: color, class: `siren-glow${alt}` }, g);
+  svg('circle', { cx: x, cy: y, r: 12, fill: color, class: `siren-glow${alt}` }, g);
   svg('rect', { x: x - 4.5, y: y - 2, width: 9, height: 4, rx: 2, fill: color, stroke: '#fff', 'stroke-width': 0.8, class: `siren${alt}` }, g);
 }
 
