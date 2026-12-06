@@ -9,7 +9,7 @@ const TURN: Record<string, number> = { N: 0, E: 90, S: 180, W: 270 };
  * rectángulo de `w` × `h` (en unidades de la escena) con esquina en 0,0.
  * Colores apagados y neutros: no se confunden con los pasajeros ni los coches.
  */
-export function drawObstacle(kind: ObstacleKind, w: number, h: number, arrow: Dir): SVGGElement {
+export function drawObstacle(kind: ObstacleKind, w: number, h: number, arrow: Dir, cell: number): SVGGElement {
   const g = svg('g', { class: `obstacle obstacle-${kind}` });
   const pad = Math.min(w, h) * 0.08;
   // Base: una zona acordonada.
@@ -17,13 +17,13 @@ export function drawObstacle(kind: ObstacleKind, w: number, h: number, arrow: Di
   if (kind === 'obras') drawWorks(g, w, h);
   else if (kind === 'marcha') drawMarch(g, w, h);
   else drawFire(g, w, h);
-  detour(g, w, h, arrow);
+  detour(g, w, h, arrow, cell);
   return g;
 }
 
-/** Cartel de desvío: flecha blanca sobre fondo naranja, hacia donde se va. */
-function detour(g: SVGGElement, w: number, h: number, arrow: Dir) {
-  const size = Math.min(w, h) * 0.5;
+/** Cartel de desvío: flecha blanca sobre fondo naranja, hacia donde se va. Pequeño: manda el obstáculo. */
+function detour(g: SVGGElement, w: number, h: number, arrow: Dir, cell: number) {
+  const size = Math.max(13, cell * 0.36);
   // En el borde del lado hacia el que desvía.
   const off = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] }[arrow as 'N'] ?? [0, 0];
   const cx = w / 2 + off[0] * (w / 2 - size * 0.45);

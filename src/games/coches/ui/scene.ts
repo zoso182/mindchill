@@ -132,7 +132,7 @@ export class Scene {
   }
 
   private drawObstacleAt(o: Obstacle): void {
-    const g = drawObstacle(o.kind, o.w * this.cell, o.h * this.cell, o.arrow);
+    const g = drawObstacle(o.kind, o.w * this.cell, o.h * this.cell, o.arrow, this.cell);
     const wrap = svg('g', { transform: `translate(${this.origin.x + o.x * this.cell} ${this.origin.y + o.y * this.cell})` }, this.bg);
     wrap.appendChild(g);
     this.obstacleEls.set(o.id, g);
@@ -532,6 +532,11 @@ export class Scene {
     const mine = new Promise<void>((r) => (release = r));
     this.bayWaits.set(slot, before.then(() => mine));
     this.bayHolds.set(slot, [...(this.bayHolds.get(slot) ?? []), release]);
+  }
+
+  /** Huecos con un vehículo que todavía no se fue en pantalla. */
+  busyBays(): number[] {
+    return [...this.bayHolds].flatMap(([slot, list]) => (list.length ? [slot] : []));
   }
 
   private releaseBay(slot: number, after: number): void {

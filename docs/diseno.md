@@ -100,7 +100,7 @@ Ideas descartadas: congelar (no hay reloj que presione) y cambiar personas de la
 ### 2.7 Más dificultad
 
 - **Coches ocultos:** en Avanzado, Difícil y GOAT, parte de los coches que empiezan bloqueados se ven grises con "?" y muestran su color cuando ya nada los bloquea.
-- **Desvíos:** obstáculos fijos que nunca se mueven y no se cruzan: el coche que llega gira hacia la flecha de su cartel naranja (siempre la misma, venga de donde venga). Tres tipos: *obras* (valla y conos, 1×2), *marcha* (persona con el puño en alto y un cartel "¡#$%&!", 2×2) e *incendio* (contenedor en llamas con extintor, 2×2). Desde Fácil (a veces 1) hasta GOAT (2–3).
+- **Desvíos:** obstáculos fijos que nunca se mueven y no se cruzan: el coche que llega gira hacia la flecha de su cartel naranja (siempre la misma, venga de donde venga). Tres tipos: *obras* (valla y conos, 1×2), *marcha* (persona con el puño en alto y un cartel "¡#$%&!", 2×2) e *incendio* (contenedor en llamas con extintor, 2×2). Desde Fácil (a veces 1) hasta GOAT (2–3). Todo desvío que aparece sirve: al resolver el nivel, al menos un vehículo choca con él (el generador busca esos sitios y quita los que nadie toca). El cartel es pequeño: manda el obstáculo.
 - **Candados:** un coche con candado no sale hasta que se va el coche que tiene su llave. Candado y llave llevan el mismo color de aro (dorado, blanco o celeste) para saber qué llave abre qué. Al tocarlo, el candado se sacude y brilla el coche de la llave. Desde Medio (a veces) hasta GOAT (1–2).
 - **Emergencias:** desde Medio, de vez en cuando, hay una ambulancia (4 médicos) o un camión de bomberos (8 bomberos). Llevan una cuenta atrás de jugadas: hay que sacarlas del aparcamiento antes de que llegue a 0, o se pierde; entonces se ofrecen 5 movimientos más, gratis. Su gente sube desde cualquier puesto visible de la fila. Médicos de blanco con cruz roja; bomberos de rojo con casco amarillo.
 - **Niebla:** solo se ven las primeras 8 personas de la fila; el resto aparece en gris tras una neblina. A veces en Avanzado, Difícil y GOAT.
@@ -222,8 +222,8 @@ src/
 | 3 | Ajustes tras probarlo en el iPhone: rutas por los carriles, retroceso al salir, choque real, proporciones, escala, tres ambientes, fila con rama, hueco extra, confirmar reinicio, récords guardados | ✅ |
 | 4 | Portada, pantalla de niveles y récords, poderes (hueco, VIP, ordenar), coches ocultos, niveles especiales, seis ambientes nuevos, acelerar manteniendo el dedo | ✅ |
 | 5 | Todo oscuro, seis poderes con iconos (grúa, rellenar, imán, revelar), herramientas arriba, obstáculos, candados, niebla, premio a elegir al repetir, hueco gratis al perder | ✅ |
-| 6 | Tocar coches sin esperar, suelos más oscuros en los ambientes nuevos, desvíos, nueva marcha, emergencias (ambulancia y bomberos), poderes que aparecen poco a poco con su recorrido, explicación de novedades | ✅ en revisión |
-| 7 | Sonidos más trabajados (sin música) y ajustar la dificultad jugando | Siguiente |
+| 6 | Tocar coches sin esperar, suelos más oscuros en los ambientes nuevos, desvíos, nueva marcha, emergencias (ambulancia y bomberos), poderes que aparecen poco a poco con su recorrido, explicación de novedades | ✅ |
+| 7 | Ajustes de las pruebas con amigas: el coche va a un hueco libre en vez de esperar, desvíos siempre útiles y con cartel más pequeño, pantallas angostas (Android). Luego: sonidos más trabajados (sin música) y ajustar la dificultad jugando | En curso |
 | 8 | Segundo puzzle de la colección | |
 
 ## 6. Decisiones tomadas

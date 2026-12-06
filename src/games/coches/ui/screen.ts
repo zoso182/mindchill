@@ -216,13 +216,14 @@ export class PlayScreen {
     }
     const before = this.session.state;
     const reach = this.reach;
-    const outcome = this.session.tap(id, reach);
+    const busy = this.scene.busyBays();
+    const outcome = this.session.tap(id, reach, busy);
     if (outcome.type === 'ignored') return;
     this.feedback.haptic(outcome.type === 'moved' ? 8 : 20);
     if (outcome.type === 'moved' && !this.startedAt) this.startedAt = Date.now();
     this.el.querySelector<HTMLButtonElement>('[data-action="undo"]')!.disabled = !this.session.canUndo;
     this.scene.updateDeadlines(this.session.state);
-    if (outcome.type === 'moved') this.playMove(before, outcome, reach);
+    if (outcome.type === 'moved') this.playMove(before, outcome, reach, busy);
     else this.track(this.animate(before, outcome));
   };
 
@@ -231,9 +232,9 @@ export class PlayScreen {
    * gente a otros. La subida a este coche va en fila, después de las
    * anteriores, y empieza cuando llega.
    */
-  private playMove(before: GameState, outcome: Extract<TapOutcome, { type: 'moved' }>, reach: number): void {
+  private playMove(before: GameState, outcome: Extract<TapOutcome, { type: 'moved' }>, reach: number, busy: number[]): void {
     const vehicle = before.lot.find((v) => v.id === outcome.vehicleId)!;
-    const parked = park(before, vehicle.id).state;
+    const parked = park(before, vehicle.id, busy).state;
     // Si su hueco tiene un coche que todavía se va, espera en el carril.
     const bayFree = this.scene.waitForBay(outcome.slot);
     for (const id of outcome.departed) {
@@ -248,7 +249,6 @@ export class PlayScreen {
     this.track(drive);
     this.enqueue(async () => {
       await drive;
-      this.scene.updateBadges(parked);
       await this.pause(120);
       await this.boardAll(parked, reach);
     });
