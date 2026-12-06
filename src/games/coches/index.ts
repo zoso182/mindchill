@@ -1,5 +1,5 @@
 import type { PuzzleGame } from '../../core/game';
-import { frontier, records } from './progress';
+import { frontier, records, resetProgress } from './progress';
 import { cochesCover } from './ui/cover';
 import { renderLevels } from './ui/levels';
 import { PlayScreen } from './ui/screen';
@@ -9,6 +9,7 @@ export const coches: PuzzleGame = {
   name: 'Coches',
   tagline: 'Lleva a cada pasajero en el coche de su color.',
   cover: cochesCover,
+  reset: resetProgress,
   summary() {
     const done = Object.keys(records()).length;
     return {

@@ -1,4 +1,4 @@
-import { load, save } from '../../core/storage';
+import { load, remove, save } from '../../core/storage';
 import { POWER_UNLOCK, POWERS, STARTING_POWERS, type PowerId } from './config';
 
 /** Lo que se guarda del progreso en Coches (en este dispositivo). */
@@ -7,6 +7,11 @@ const FRONTIER_KEY = 'coches:level';
 const RECORDS_KEY = 'coches:records';
 const POWERS_KEY = 'coches:powers';
 const SEEN_KEY = 'coches:seen';
+
+/** Empieza Coches desde cero: nivel 1, sin récords, poderes iniciales y explicaciones otra vez. */
+export function resetProgress(): void {
+  for (const key of [FRONTIER_KEY, RECORDS_KEY, POWERS_KEY, SEEN_KEY]) remove(key);
+}
 
 export interface LevelRecord {
   /** Mejor tiempo, en segundos. */

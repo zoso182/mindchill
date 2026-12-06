@@ -12,6 +12,14 @@ export function load<T>(key: string, fallback: T): T {
   }
 }
 
+export function remove(key: string): void {
+  try {
+    localStorage.removeItem(PREFIX + key);
+  } catch {
+    // Nada que borrar.
+  }
+}
+
 export function save<T>(key: string, value: T): void {
   try {
     localStorage.setItem(PREFIX + key, JSON.stringify(value));

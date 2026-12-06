@@ -27,6 +27,8 @@ export interface PuzzleGame {
   /** Ilustración para la tarjeta de la portada. */
   cover(): SVGSVGElement;
   summary(): GameSummary;
+  /** Borra todo el progreso de este puzzle (empezar desde cero). */
+  reset(): void;
   /** Pinta el juego dentro de `root`. Devuelve una función de limpieza. */
   mount(root: HTMLElement, ctx: GameContext): () => void;
 }
