@@ -98,6 +98,13 @@ describe('reglas del juego', () => {
     expect(state.status).toBe('playing');
   });
 
+  it('evita el hueco donde todavía se ve un vehículo yéndose', () => {
+    const { outcome } = tap(createState(twoCars), 'a', 1, [0]);
+    expect(outcome).toMatchObject({ type: 'moved', slot: 1 });
+    // Si no hay otro libre, usa ese igualmente.
+    expect(tap(createState(twoCars), 'a', 1, [0, 1]).outcome).toMatchObject({ slot: 0 });
+  });
+
   it('se gana al vaciar aparcamiento y fila', () => {
     let s = createState(twoCars);
     s = tap(s, 'a').state;

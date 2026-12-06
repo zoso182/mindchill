@@ -46,8 +46,8 @@ export function addSlot(state: GameState): GameState {
  * El jugador toca un vehículo del aparcamiento. `reach` = hasta qué puesto de
  * la fila pueden subir (1 = solo la primera persona; más con el Imán).
  */
-export function tap(state: GameState, vehicleId: string, reach = 1): { state: GameState; outcome: TapOutcome } {
-  const parked = park(state, vehicleId);
+export function tap(state: GameState, vehicleId: string, reach = 1, busy: readonly number[] = []): { state: GameState; outcome: TapOutcome } {
+  const parked = park(state, vehicleId, busy);
   if (parked.outcome.type !== 'moved') return parked;
   const { state: next, boarded, departed } = board(parked.state, reach);
   return { state: next, outcome: { ...parked.outcome, boarded, departed } };
@@ -57,7 +57,7 @@ export function tap(state: GameState, vehicleId: string, reach = 1): { state: Ga
  * Primera mitad de una jugada: el vehículo sale y ocupa un hueco,
  * todavía sin que suba nadie. (La interfaz la usa para animar paso a paso.)
  */
-export function park(state: GameState, vehicleId: string): { state: GameState; outcome: TapOutcome } {
+export function park(state: GameState, vehicleId: string, busy: readonly number[] = []): { state: GameState; outcome: TapOutcome } {
   const vehicle = state.lot.find((v) => v.id === vehicleId);
   if (state.status !== 'playing' || !vehicle) return { state, outcome: { type: 'ignored' } };
 
@@ -65,7 +65,9 @@ export function park(state: GameState, vehicleId: string): { state: GameState; o
   if (blocker?.lock) return { state, outcome: { type: 'locked', vehicleId, keyId: blocker.id } };
   if (blocker) return { state, outcome: { type: 'blocked', vehicleId, blockerId: blocker.id } };
 
-  const slot = state.slots.indexOf(null);
+  // Hueco libre; mejor uno que no tenga aún un vehículo yéndose en pantalla (`busy`).
+  const free = state.slots.flatMap((p, i) => (p ? [] : [i]));
+  const slot = free.find((i) => !busy.includes(i)) ?? free[0] ?? -1;
   if (slot === -1) return { state, outcome: { type: 'no-slot', vehicleId } };
 
   const slots = [...state.slots];

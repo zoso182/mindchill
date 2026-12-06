@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { VEHICLES } from '../config';
 import { createState, tap } from './engine';
 import { generateLevel } from './generator';
+import { exitPath, Occupancy } from './grid';
 import { hint } from './hint';
 import { validateLevel } from './level';
 import type { GameState } from './types';
@@ -135,3 +136,21 @@ describe('generador de niveles', () => {
   });
 });
 
+describe('obstáculos', () => {
+  it('cada obstáculo desvía a algún vehículo al resolver el nivel', () => {
+    for (let n = 1; n <= 150; n++) {
+      const { level, plan } = generateLevel(n);
+      const obstacles = level.obstacles ?? [];
+      if (!obstacles.length) continue;
+      const byId = new Map(level.vehicles.map((v) => [v.id, v]));
+      const occ = new Occupancy(level.cols, level.rows, level.vehicles, obstacles);
+      const used = new Set<string>();
+      for (const id of plan) {
+        const v = byId.get(id)!;
+        for (const t of exitPath(occ, v).turns) used.add(t.obstacle);
+        occ.remove(v);
+      }
+      for (const o of obstacles) expect(used.has(o.id), `nivel ${n}, ${o.id}`).toBe(true);
+    }
+  });
+});

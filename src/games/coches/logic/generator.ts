@@ -1,6 +1,6 @@
 import { createRng, type Rng } from '../../../core/rng';
 import { COLORS, EMERGENCY, OBSTACLES, isEmergency, SCENERIES, VEHICLES, type ColorId, type ObstacleKind, type SceneryId, type SpecialId, type Difficulty, type VehicleKind } from '../config';
-import { cellsOf, exitBlocker, Occupancy } from './grid';
+import { cellsOf, exitBlocker, exitPath, Occupancy } from './grid';
 import { difficultyFor, levelSeed, specialFor } from './progression';
 import { DIRS, type Dir, type Level, type Obstacle, type Vehicle } from './types';
 
@@ -68,7 +68,7 @@ export function generateLevel(number: number): GeneratedLevel {
     const obs = placeObstacles(r, kinds, c, w);
     const result = place(r, rules, c, w, target, palette, special === 'grandes', obs);
     if (result.length <= placed.length) continue;
-    [rng, placed, cols, rows, obstacles] = [r, result, c, w, obs];
+    [rng, placed, cols, rows, obstacles] = [r, result, c, w, useful(result, obs, c, w)];
   }
   const plan = placed.map((v) => v.id).reverse();
   if (emergency) addEmergency(extras, placed, plan, difficulty.emergencySlack);
@@ -156,6 +156,20 @@ function addEmergency(rng: Rng, vehicles: Vehicle[], plan: string[], slack: numb
 }
 
 /** Obstáculos fijos al azar, sin tocarse entre ellos ni los bordes. Cada uno desvía hacia su flecha. */
+/**
+ * Solo quedan los obstáculos que desvían a alguien al resolver el nivel.
+ * (Quitar uno que nadie toca no cambia la solución.)
+ */
+function useful(placed: Vehicle[], obstacles: Obstacle[], cols: number, rows: number): Obstacle[] {
+  const occ = new Occupancy(cols, rows, [], obstacles);
+  const used = new Set<string>();
+  for (const v of placed) {
+    occ.add(v);
+    for (const t of exitPath(occ, v).turns) used.add(t.obstacle);
+  }
+  return obstacles.filter((o) => used.has(o.id));
+}
+
 function placeObstacles(rng: Rng, kinds: ObstacleKind[], cols: number, rows: number): Obstacle[] {
   const out: Obstacle[] = [];
   const near = (a: Obstacle, b: Obstacle) => a.x - 1 < b.x + b.w && b.x - 1 < a.x + a.w && a.y - 1 < b.y + b.h && b.y - 1 < a.y + a.h;
@@ -189,6 +203,9 @@ function place(rng: Rng, d: Difficulty, cols: number, rows: number, target: numb
   const rays = new Uint16Array(cols * rows);
   // Con más enredo se prueban más sitios y se elige el que más caminos tapa.
   const candidates = 1 + Math.round(d.tangle * 8);
+  // Obstáculos que todavía no desvían a nadie: se buscan vehículos que choquen con ellos.
+  const unhit = new Set(obstacles.map((o) => o.id));
+  const hits = (v: Vehicle) => exitPath(occ, v).turns.filter((t) => unhit.has(t.obstacle)).length;
   const maxTries = target * 400;
   let tries = 0;
   while (vehicles.length < target && tries < maxTries) {
@@ -200,12 +217,14 @@ function place(rng: Rng, d: Difficulty, cols: number, rows: number, target: numb
     const color = rng.shuffle(palette).sort((a, b) => (counts.get(a) ?? 0) - (counts.get(b) ?? 0))[0];
     let best: Vehicle | null = null;
     let bestScore = -1;
-    for (let found = 0; found < candidates && tries < maxTries; tries++) {
+    const want = unhit.size ? Math.max(candidates, 12) : candidates;
+    for (let found = 0; found < want && tries < maxTries; tries++) {
       const v: Vehicle = { id: `v${vehicles.length + 1}`, kind, color, x: rng.int(cols), y: rng.int(rows), dir };
       if (!fits(v, occ)) continue;
+      const deflected = hits(v);
       occ.remove(v);
       found++;
-      const score = cellsOf(v).reduce((sum, [x, y]) => sum + rays[y * cols + x], 0);
+      const score = cellsOf(v).reduce((sum, [x, y]) => sum + rays[y * cols + x], 0) + deflected * 1000;
       if (score > bestScore) {
         best = v;
         bestScore = score;
@@ -213,6 +232,7 @@ function place(rng: Rng, d: Difficulty, cols: number, rows: number, target: numb
     }
     if (!best) continue;
     occ.add(best);
+    for (const t of exitPath(occ, best).turns) unhit.delete(t.obstacle);
     vehicles.push(best);
     counts.set(color, (counts.get(color) ?? 0) + VEHICLES[kind].capacity);
     const [dx, dy] = DIRS[best.dir];

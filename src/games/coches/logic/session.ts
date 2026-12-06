@@ -19,9 +19,12 @@ export class Session {
     this.state = createState(level);
   }
 
-  /** `reach`: hasta qué puesto de la fila pueden subir (más de 1 con el Imán). */
-  tap(vehicleId: string, reach = 1): TapOutcome {
-    const { state, outcome } = tap(this.state, vehicleId, reach);
+  /**
+   * `reach`: hasta qué puesto de la fila pueden subir (más de 1 con el Imán).
+   * `busy`: huecos donde todavía se ve un vehículo yéndose (se evitan si hay otro libre).
+   */
+  tap(vehicleId: string, reach = 1, busy: readonly number[] = []): TapOutcome {
+    const { state, outcome } = tap(this.state, vehicleId, reach, busy);
     if (outcome.type === 'moved') this.push({ state });
     return outcome;
   }

@@ -161,7 +161,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   margin: 0 auto;
 }
 .level-info { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.1; padding-left: 2px; }
-.level-name { font-weight: 800; font-size: 17px; white-space: nowrap; }
+.level-name { font-weight: 800; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .level-sub { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--p-muted); }
 .level-sub .people { display: inline-flex; align-items: center; gap: 3px; }
 .level-sub .ico { width: 13px; height: 13px; }
@@ -354,3 +354,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .hub .overlay { position: fixed; z-index: 10; }
 .hub .sheet { --p-surface: rgba(38, 43, 52, 0.96); }
 .primary.danger { background: #e5484d; color: #fff; }
+
+/* Teléfonos angostos (muchos Android): todo entra sin solaparse. */
+@media (max-width: 360px) {
+  .play-top { gap: 6px; padding: 8px 8px; }
+  .tool-btn { width: 32px; height: 32px; }
+  .tool-btn .ico { width: 17px; height: 17px; }
+  .level-name { font-size: 16px; }
+  .powers { gap: 5px; padding: 10px 10px 12px; }
+  .power-btn { width: 44px; height: 48px; border-radius: 15px; }
+  .power-btn .ico { width: 21px; height: 21px; }
+}
