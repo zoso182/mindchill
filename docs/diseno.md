@@ -32,7 +32,7 @@ Propuestas visuales: [MindChill · Propuestas visuales](https://claude.ai/artifa
 | Ambulancia | 4 | Blanca, franjas y cruz roja, sirenas roja y azul |
 | Bomberos | 8 | Roja, luces amarillas y escalera atrás |
 
-Todos son **descapotables**: capó con la flecha, parabrisas y el interior abierto con sus asientos. Cada persona que sube se sienta en el siguiente asiento, así que se ve cuánto falta (sin contadores). Los médicos llevan una cruz roja en la cabeza y los bomberos un casco con franja naranja. Las sirenas de las emergencias destellan.
+Todos son **descapotables**: capó con la flecha, parabrisas y el interior abierto con sus asientos. Cada persona que sube se sienta en el siguiente asiento, así que se ve cuánto falta (sin contadores). Los médicos llevan una cruz roja en la cabeza y los bomberos un casco con franja naranja. Las sirenas de las emergencias destellan. Los candados y llaves solo se ven en el aparcamiento: desaparecen al salir.
 
 Las capacidades son múltiplos de 4 para que los pasajeros lleguen en bloques que encajen.
 
@@ -106,10 +106,10 @@ Ideas descartadas: congelar (no hay reloj que presione) y cambiar personas de la
 - **Coches ocultos:** en Avanzado, Difícil y GOAT, parte de los coches que empiezan bloqueados se ven grises con "?" y muestran su color cuando ya nada los bloquea.
 - **Desvíos:** obstáculos fijos que nunca se mueven y no se cruzan: el coche que llega gira hacia la flecha de su cartel naranja (siempre la misma, venga de donde venga). Tres tipos: *obras* (valla y conos, 1×2), *marcha* (persona con el puño en alto y un cartel "¡#$%&!", 2×2) e *incendio* (contenedor en llamas con extintor, 2×2). Desde Avanzado también hay grandes: *gran marcha* (tres personas y dos carteles, 3×2) y *obra larga* (valla con más conos, 1×3); pueden desviar a varios coches que llegan por distintos lados. Desde Fácil (a veces 1) hasta GOAT (2–3). Todo desvío que aparece sirve: al resolver el nivel, al menos un vehículo choca con él (el generador busca esos sitios y quita los que nadie toca). El cartel es pequeño: manda el obstáculo.
 - **Candados:** un coche con candado no sale hasta que se va el coche que tiene su llave. Candado y llave llevan el mismo color de aro (dorado, blanco o celeste) para saber qué llave abre qué. Al tocarlo, el candado se sacude y brilla el coche de la llave. Desde Medio (a veces) hasta GOAT (1–2).
-- **Emergencias:** desde Medio, de vez en cuando, hay una ambulancia (4 médicos) o un camión de bomberos (8 bomberos). Llevan una cuenta atrás de jugadas: hay que sacarlas del aparcamiento antes de que llegue a 0, o se pierde; entonces se ofrecen 5 movimientos más, gratis. Su gente sube desde cualquier puesto visible de la fila. Médicos de blanco con cruz roja; bomberos de rojo con casco amarillo.
+- **Emergencias:** desde Medio, de vez en cuando, hay una ambulancia (4 médicos) o un camión de bomberos (8 bomberos). Llevan una cuenta atrás de jugadas: hay que sacarlas del aparcamiento antes de que llegue a 0, o se pierde; entonces se ofrecen 5 movimientos más, gratis. Su gente sube desde cualquier puesto visible de la fila. Médicos de blanco con cruz roja en la cabeza; bomberos de rojo con casco de franja naranja. Al empezar el nivel, cada emergencia se agranda dos veces con ondas rojas y azules, y sus sirenas destellan con un resplandor grande.
 - **Niebla:** solo se ven las primeras 8 personas de la fila; el resto aparece en gris tras una neblina. A veces en Avanzado, Difícil y GOAT.
 - **Niveles especiales** (15 % de los niveles desde el 6):
-  - *Aparcamiento lleno:* muchos más coches, apretados.
+  - *Aparcamiento lleno:* lleno de verdad (85–95 % de las celdas). Tras colocar los coches como siempre, se rellenan los huecos: cada coche nuevo entra en el orden de salida justo después del último que necesita pasar por sus celdas, así la solución sigue garantizada.
   - *Todo en diagonal.*
   - *Solo grandes:* solo vans y buses.
   - *Misterio:* todos los coches bloqueados empiezan ocultos.

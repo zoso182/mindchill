@@ -321,7 +321,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* Sirena: un destello que crece y se apaga, alternando las dos luces. */
 .scene .siren-glow { transform-box: fill-box; transform-origin: center; opacity: 0; animation: siren-glow 0.7s ease-out infinite; }
 .scene .siren-glow.alt { animation-delay: 0.35s; }
-@keyframes siren-glow { 0% { opacity: 0.75; transform: scale(0.4); } 60% { opacity: 0.25; transform: scale(1.4); } 100% { opacity: 0; transform: scale(1.7); } }
+@keyframes siren-glow { 0% { opacity: 0.95; transform: scale(0.5); } 55% { opacity: 0.4; transform: scale(1.6); } 100% { opacity: 0; transform: scale(2.1); } }
 @media (prefers-reduced-motion: reduce) { .scene .siren-glow { animation: none; } }
 
 /* Novedades en el inicio de nivel. */

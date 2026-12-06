@@ -278,6 +278,7 @@ export class PlayScreen {
       play: () => {
         this.closeOverlay();
         for (const key of this.news) markSeen(`novedad:${key}`);
+        this.scene.alertEmergencies(this.session.state);
         this.tour();
       },
       'tour-next': () => this.nextTourStep(),

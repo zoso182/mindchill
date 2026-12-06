@@ -1,4 +1,4 @@
-import { ALL_COLORS, FOG_VISIBLE, QUEUE_VISIBLE, VEHICLES } from '../config';
+import { ALL_COLORS, FOG_VISIBLE, isEmergency, QUEUE_VISIBLE, VEHICLES } from '../config';
 import { cellsOf, exitBlocker, exitPath, freeSteps, Occupancy } from '../logic/grid';
 import type { GeneratedLevel } from '../logic/generator';
 import { DIRS, type GameState, type Obstacle, type Vehicle } from '../logic/types';
@@ -211,10 +211,7 @@ export class Scene {
     }
     el.v = v;
     this.paint(el);
-    if (!el.tag && this.pairOf.has(v.id)) {
-      el.tag = this.drawTag(v);
-      el.g.appendChild(el.tag);
-    }
+    // Candados y llaves: solo en el aparcamiento (los pone `sync`).
     return el;
   }
 
@@ -257,8 +254,46 @@ export class Scene {
       const tag = el.tag;
       el.tag = undefined;
       if (!animate) tag.remove();
-      else tag.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, delay: 300, fill: 'forwards' }).finished.then(() => tag.remove(), () => tag.remove());
+      else tag.firstElementChild!.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.3)' }], { duration: 250, fill: 'forwards' }).finished.then(() => tag.remove(), () => tag.remove());
     }
+  }
+
+  /**
+   * Aviso al empezar: cada ambulancia o camión de bomberos se agranda y
+   * vuelve dos veces, con ondas rojas y azules, para que se note que está.
+   */
+  alertEmergencies(state: GameState): void {
+    state.lot.filter((v) => isEmergency(v.kind)).forEach((v, i) => {
+      const el = this.vehicles.get(v.id);
+      if (!el) return;
+      const delay = 250 + i * 200;
+      // Encima de todo mientras crece; luego vuelve al aparcamiento (si sigue ahí).
+      const home = el.g.parentNode;
+      if (home === this.lotLayer) this.top.appendChild(el.g);
+      const zoom = el.art.animate(
+        [
+          { transform: 'scale(1)' },
+          { transform: 'scale(1.8)', offset: 0.2 },
+          { transform: 'scale(1)', offset: 0.45 },
+          { transform: 'scale(1.6)', offset: 0.65 },
+          { transform: 'scale(1)' },
+        ],
+        { duration: 2000, delay, easing: 'ease-in-out' },
+      );
+      const { w, l } = ART_SIZE[v.kind];
+      ['#E5484D', '#4D7BE0', '#E5484D', '#4D7BE0'].forEach((color, k) => {
+        const ring = svg('ellipse', { rx: w * 0.8, ry: l * 0.62, fill: 'none', stroke: color, 'stroke-width': 3 }, el.g);
+        ring.style.opacity = '0';
+        ring.animate([{ transform: 'scale(0.6)', opacity: 0.9 }, { transform: 'scale(1.9)', opacity: 0 }], { duration: 700, delay: delay + k * 380, easing: 'ease-out' })
+          .finished.then(() => ring.remove(), () => ring.remove());
+      });
+      zoom.finished.then(
+        () => {
+          if (home === this.lotLayer && el.g.parentNode === this.top) this.lotLayer.appendChild(el.g);
+        },
+        () => undefined,
+      );
+    });
   }
 
   /** Cuenta atrás sobre cada emergencia del aparcamiento (jugadas que le quedan). */
