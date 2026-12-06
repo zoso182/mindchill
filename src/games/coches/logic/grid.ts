@@ -1,11 +1,18 @@
 import { VEHICLES } from '../config';
-import { DIRS, type Vehicle } from './types';
+import { DIRS, type Obstacle, type Vehicle } from './types';
 
 /** Celdas que ocupa un vehículo, del frente hacia atrás. */
 export function cellsOf(v: Vehicle): [number, number][] {
   const [dx, dy] = DIRS[v.dir];
   const cells: [number, number][] = [];
   for (let i = 0; i < VEHICLES[v.kind].length; i++) cells.push([v.x - i * dx, v.y - i * dy]);
+  return cells;
+}
+
+/** Celdas de un obstáculo. */
+export function obstacleCells(o: Obstacle): [number, number][] {
+  const cells: [number, number][] = [];
+  for (let dy = 0; dy < o.h; dy++) for (let dx = 0; dx < o.w; dx++) cells.push([o.x + dx, o.y + dy]);
   return cells;
 }
 
@@ -17,8 +24,14 @@ export class Occupancy {
     readonly cols: number,
     readonly rows: number,
     vehicles: readonly Vehicle[],
+    obstacles: readonly Obstacle[] = [],
   ) {
+    for (const o of obstacles) this.addObstacle(o);
     for (const v of vehicles) this.add(v);
+  }
+
+  addObstacle(o: Obstacle): void {
+    for (const [x, y] of obstacleCells(o)) this.map.set(this.key(x, y), o.id);
   }
 
   add(v: Vehicle): void {

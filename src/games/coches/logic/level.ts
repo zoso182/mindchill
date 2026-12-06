@@ -1,6 +1,6 @@
 import type { Rng } from '../../../core/rng';
 import { COLORS, VEHICLES, type ColorId } from '../config';
-import { cellsOf, Occupancy } from './grid';
+import { cellsOf, obstacleCells, Occupancy } from './grid';
 import { DIRS, type Level, type Vehicle } from './types';
 
 const COLOR_IDS = new Set<string>(COLORS.map((c) => c.id));
@@ -22,10 +22,17 @@ export function validateLevel(level: Level): string[] {
 
   const ids = new Set<string>();
   const taken = new Map<string, string>();
+  for (const o of level.obstacles ?? []) {
+    for (const [x, y] of obstacleCells(o)) {
+      if (x < 0 || y < 0 || x >= level.cols || y >= level.rows) errors.push(`${o.id}: se sale del aparcamiento.`);
+      taken.set(`${x},${y}`, o.id);
+    }
+  }
   for (const v of level.vehicles) {
     if (ids.has(v.id)) errors.push(`Id repetido: ${v.id}.`);
     ids.add(v.id);
     if (!COLOR_IDS.has(v.color)) errors.push(`${v.id}: color desconocido "${v.color}".`);
+    if (v.lockedBy && !level.vehicles.some((o) => o.id === v.lockedBy)) errors.push(`${v.id}: su llave (${v.lockedBy}) no existe.`);
     for (const [x, y] of cellsOf(v)) {
       if (x < 0 || y < 0 || x >= level.cols || y >= level.rows) errors.push(`${v.id}: se sale del aparcamiento.`);
       const key = `${x},${y}`;
@@ -36,7 +43,7 @@ export function validateLevel(level: Level): string[] {
   }
 
   // Dos vehículos en diagonal no pueden cruzarse en X.
-  const occ = new Occupancy(level.cols, level.rows, level.vehicles);
+  const occ = new Occupancy(level.cols, level.rows, level.vehicles, level.obstacles);
   for (const v of level.vehicles) {
     const [dx, dy] = DIRS[v.dir];
     const cells = cellsOf(v);

@@ -244,11 +244,11 @@ describe('poderes', () => {
     expect(s.state.slots).toHaveLength(1);
   });
 
-  it('VIP: sale aunque esté bloqueado y se lleva a los de su color', () => {
+  it('grúa: sale aunque esté bloqueado y se lleva a los de su color', () => {
     const s = new Session(lvl());
     // "c" (verde) está bloqueado por "b".
     expect(new Session(lvl()).tap('c').type).toBe('blocked');
-    const r = s.vip('c')!;
+    const r = s.crane('c')!;
     expect(r.taken).toEqual([4, 5, 6, 7]);
     expect(s.state.lot.map((v) => v.id)).toEqual(['a', 'b']);
     expect(s.state.queue).toEqual([...repeat('azul', 4), ...repeat('coral', 4)]);
@@ -267,11 +267,90 @@ describe('poderes', () => {
     expect(seatsByColor(after.lot)).toEqual(seatsByColor(before.lot));
   });
 
+  it('rellenar: los aparcados se llenan con los suyos y se liberan los huecos', () => {
+    const level = lvl();
+    level.slots = 2;
+    level.queue = [...repeat('verde', 4), ...repeat('coral', 2), ...repeat('azul', 4), ...repeat('coral', 2)];
+    const s = new Session(level);
+    s.tap('a');
+    s.tap('b');
+    expect(s.state.slots.every((p) => p !== null)).toBe(true);
+    const { taken } = s.fill();
+    expect(taken.map((t) => t.index).sort((a, b) => a - b)).toEqual([4, 5, 6, 7, 8, 9, 10, 11]);
+    expect(s.state.slots.every((p) => p === null)).toBe(true);
+    expect(s.state.queue).toEqual(repeat('verde', 4));
+  });
+
+  it('imán: suben los de su color aunque no estén al frente', () => {
+    const level = lvl();
+    level.slots = 2;
+    level.queue = [...repeat('verde', 4), ...repeat('coral', 4), ...repeat('azul', 4)];
+    const s = new Session(level);
+    s.tap('a');
+    expect(s.state.slots[0]!.filled).toBe(0);
+    s.magnet(24);
+    expect(s.state.slots[0]).toBeNull();
+    expect(s.state.queue).toEqual([...repeat('verde', 4), ...repeat('azul', 4)]);
+    // Con el imán activo, al aparcar "b" suben los azules.
+    s.tap('b', 24);
+    expect(s.state.queue).toEqual(repeat('verde', 4));
+  });
+
+  it('revelar: marca el estado y deshacer lo devuelve', () => {
+    const s = new Session(lvl());
+    s.reveal();
+    expect(s.state.revealed).toBe(true);
+    expect(s.undo()).toEqual({ power: 'revelar' });
+    expect(s.state.revealed).toBeFalsy();
+  });
+
+  it('hueco gratis al perder: no es un poder y no cuenta como jugada', () => {
+    const s = new Session(lvl());
+    s.tap('a');
+    s.addSlot(true);
+    expect(s.state.slots).toHaveLength(2);
+    expect(s.moves).toBe(1);
+    expect(s.undo()).toEqual({ power: undefined });
+  });
+
   it('reiniciar devuelve los poderes usados', () => {
     const s = new Session(lvl());
     s.addSlot();
     s.sortColors();
     expect(s.restart().sort()).toEqual(['hueco', 'ordenar']);
+  });
+});
+
+describe('candados y obstáculos', () => {
+  it('un coche con candado no sale hasta que se va el de la llave', () => {
+    const level: Level = {
+      cols: 3,
+      rows: 3,
+      slots: 3,
+      vehicles: [{ ...car('a', 'auto', 'coral', 0, 0, 'N'), lockedBy: 'b' }, car('b', 'auto', 'azul', 2, 0, 'N')],
+      queue: [...repeat('coral', 4), ...repeat('azul', 4)],
+    };
+    const s = new Session(level);
+    expect(s.tap('a')).toEqual({ type: 'locked', vehicleId: 'a', keyId: 'b' });
+    expect(s.tap('b').type).toBe('moved');
+    expect(s.tap('a').type).toBe('moved');
+    expect(s.state.status).toBe('won');
+  });
+
+  it('los obstáculos bloquean y nunca se mueven', () => {
+    const level: Level = {
+      cols: 3,
+      rows: 4,
+      slots: 2,
+      vehicles: [car('a', 'auto', 'coral', 1, 2, 'N'), car('b', 'auto', 'azul', 0, 1, 'N')],
+      obstacles: [{ id: 'o1', kind: 'obras', x: 1, y: 0, w: 1, h: 1 }],
+      queue: [...repeat('azul', 4), ...repeat('coral', 4)],
+    };
+    expect(validateLevel(level)).toEqual([]);
+    const s = new Session(level);
+    expect(s.tap('a')).toEqual({ type: 'blocked', vehicleId: 'a', blockerId: 'o1' });
+    s.tap('b');
+    expect(s.state.status).toBe('lost');
   });
 });
 

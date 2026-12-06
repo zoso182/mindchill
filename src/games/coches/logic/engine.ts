@@ -4,12 +4,28 @@ import type { ColorId } from '../config';
 import type { Vehicle } from './types';
 import type { GameState, Level, Parked, Status, TapOutcome } from './types';
 
+/** Mapa de ocupación del aparcamiento: vehículos (los dados o los del estado) y obstáculos. */
+export function occupancyOf(state: GameState, lot: readonly Vehicle[] = state.lot): Occupancy {
+  return new Occupancy(state.cols, state.rows, lot, state.obstacles);
+}
+
+/**
+ * Qué impide salir a un vehículo: el candado (si el coche con la llave sigue
+ * en el aparcamiento) o lo que tenga delante. `null` si puede salir.
+ */
+export function moveBlocker(occ: Occupancy, lot: readonly Vehicle[], v: Vehicle): { id: string; lock: boolean } | null {
+  if (v.lockedBy && lot.some((o) => o.id === v.lockedBy)) return { id: v.lockedBy, lock: true };
+  const id = exitBlocker(occ, v);
+  return id === null ? null : { id, lock: false };
+}
+
 /** Estado inicial de una partida. */
 export function createState(level: Level): GameState {
   const state: GameState = {
     cols: level.cols,
     rows: level.rows,
     lot: level.vehicles.map((v) => ({ ...v })),
+    obstacles: level.obstacles ?? [],
     slots: Array.from({ length: level.slots }, () => null),
     queue: [...level.queue],
     arrivals: 0,
@@ -24,11 +40,14 @@ export function addSlot(state: GameState): GameState {
   return { ...next, status: computeStatus(next) };
 }
 
-/** El jugador toca un vehículo del aparcamiento. */
-export function tap(state: GameState, vehicleId: string): { state: GameState; outcome: TapOutcome } {
+/**
+ * El jugador toca un vehículo del aparcamiento. `reach` = hasta qué puesto de
+ * la fila pueden subir (1 = solo la primera persona; más con el Imán).
+ */
+export function tap(state: GameState, vehicleId: string, reach = 1): { state: GameState; outcome: TapOutcome } {
   const parked = park(state, vehicleId);
   if (parked.outcome.type !== 'moved') return parked;
-  const { state: next, boarded, departed } = board(parked.state);
+  const { state: next, boarded, departed } = board(parked.state, reach);
   return { state: next, outcome: { ...parked.outcome, boarded, departed } };
 }
 
@@ -40,8 +59,9 @@ export function park(state: GameState, vehicleId: string): { state: GameState; o
   const vehicle = state.lot.find((v) => v.id === vehicleId);
   if (state.status !== 'playing' || !vehicle) return { state, outcome: { type: 'ignored' } };
 
-  const blockerId = exitBlocker(new Occupancy(state.cols, state.rows, state.lot), vehicle);
-  if (blockerId) return { state, outcome: { type: 'blocked', vehicleId, blockerId } };
+  const blocker = moveBlocker(occupancyOf(state), state.lot, vehicle);
+  if (blocker?.lock) return { state, outcome: { type: 'locked', vehicleId, keyId: blocker.id } };
+  if (blocker) return { state, outcome: { type: 'blocked', vehicleId, blockerId: blocker.id } };
 
   const slot = state.slots.indexOf(null);
   if (slot === -1) return { state, outcome: { type: 'no-slot', vehicleId } };
@@ -58,36 +78,44 @@ export function park(state: GameState, vehicleId: string): { state: GameState; o
 }
 
 /**
- * Sube una sola persona, si puede. Devuelve `null` si la primera de la fila
- * no tiene vehículo de su color esperando.
+ * Sube una sola persona, si puede: la primera de la fila (o, con `reach`,
+ * la primera de los `reach` primeros puestos) que tenga un vehículo de su
+ * color esperando. Devuelve `null` si nadie puede subir.
  */
-export function boardOne(state: GameState): { state: GameState; slot: number; departed: string | null } | null {
-  if (state.queue.length === 0) return null;
-  const index = firstMatch(state.slots, state.queue[0]);
+export function boardOne(state: GameState, reach = 1): { state: GameState; slot: number; index: number; departed: string | null } | null {
+  let index = -1;
+  let slot = -1;
+  for (let i = 0; i < Math.min(reach, state.queue.length); i++) {
+    slot = firstMatch(state.slots, state.queue[i]);
+    if (slot !== -1) {
+      index = i;
+      break;
+    }
+  }
   if (index === -1) return null;
   const slots = [...state.slots];
-  const parked = { ...slots[index]! };
+  const parked = { ...slots[slot]! };
   parked.filled++;
   let departed: string | null = null;
   if (parked.filled === VEHICLES[parked.vehicle.kind].capacity) {
     departed = parked.vehicle.id;
-    slots[index] = null;
+    slots[slot] = null;
   } else {
-    slots[index] = parked;
+    slots[slot] = parked;
   }
-  const next: GameState = { ...state, slots, queue: state.queue.slice(1) };
-  return { state: { ...next, status: computeStatus(next) }, slot: index, departed };
+  const next: GameState = { ...state, slots, queue: state.queue.filter((_, i) => i !== index) };
+  return { state: { ...next, status: computeStatus(next) }, slot, index, departed };
 }
 
 /**
- * Suben pasajeros mientras la primera persona de la fila tenga un vehículo
- * de su color esperando. Los vehículos llenos se van y liberan su hueco.
+ * Suben pasajeros mientras se pueda (ver `boardOne`). Los vehículos llenos
+ * se van y liberan su hueco.
  */
-export function board(state: GameState): { state: GameState; boarded: number; departed: string[] } {
+export function board(state: GameState, reach = 1): { state: GameState; boarded: number; departed: string[] } {
   let current = state;
   let boarded = 0;
   const departed: string[] = [];
-  for (let step = boardOne(current); step; step = boardOne(current)) {
+  for (let step = boardOne(current, reach); step; step = boardOne(current, reach)) {
     current = step.state;
     boarded++;
     if (step.departed) departed.push(step.departed);
@@ -115,26 +143,24 @@ export function computeStatus(state: GameState): Status {
   const hasFreeSlot = state.slots.includes(null);
   if (!hasFreeSlot) return 'lost';
 
-  const occ = new Occupancy(state.cols, state.rows, state.lot);
-  const anyCanLeave = state.lot.some((v) => exitBlocker(occ, v) === null);
-  return anyCanLeave ? 'playing' : 'lost';
+  return movableVehicles(state).length > 0 ? 'playing' : 'lost';
 }
 
 /** Vehículos que ahora mismo pueden salir (útil para pistas y para el solucionador). */
 export function movableVehicles(state: GameState): string[] {
-  const occ = new Occupancy(state.cols, state.rows, state.lot);
-  return state.lot.filter((v) => exitBlocker(occ, v) === null).map((v) => v.id);
+  const occ = occupancyOf(state);
+  return state.lot.filter((v) => moveBlocker(occ, state.lot, v) === null).map((v) => v.id);
 }
 
 /**
- * Poder VIP: el vehículo elegido sale aunque esté bloqueado, sin ocupar
+ * Poder Grúa: el vehículo elegido sale aunque esté bloqueado, sin ocupar
  * hueco, y se lleva a los primeros pasajeros de su color de la fila (los más
  * cercanos al frente) hasta llenarse. Luego sigue la subida normal.
  *
  * Siempre hay pasajeros suficientes: en cada color, los asientos que quedan
  * son exactamente los pasajeros que quedan.
  */
-export function vip(state: GameState, vehicleId: string): { state: GameState; taken: number[] } | null {
+export function crane(state: GameState, vehicleId: string): { state: GameState; taken: number[] } | null {
   const vehicle = state.lot.find((v) => v.id === vehicleId);
   if (state.status !== 'playing' || !vehicle) return null;
   const capacity = VEHICLES[vehicle.kind].capacity;
@@ -162,8 +188,8 @@ export function sortColors(state: GameState): GameState {
   const layer = new Map<string, number>();
   let rest = [...state.lot];
   for (let depth = 0; rest.length; depth++) {
-    const occ = new Occupancy(state.cols, state.rows, rest);
-    const free = rest.filter((v) => exitBlocker(occ, v) === null);
+    const occ = occupancyOf(state, rest);
+    const free = rest.filter((v) => moveBlocker(occ, rest, v) === null);
     if (!free.length) {
       for (const v of rest) layer.set(v.id, depth);
       break;
@@ -203,4 +229,38 @@ export function sortColors(state: GameState): GameState {
   const lot: Vehicle[] = state.lot.map((v) => ({ ...v, color: recolor.get(v.id)! }));
   const next = { ...state, lot };
   return { ...next, status: computeStatus(next) };
+}
+
+/**
+ * Poder Rellenar: cada vehículo de los huecos se lleva a los pasajeros de su
+ * color que le faltan (los más cercanos al frente) y se va. Quedan libres
+ * todos los huecos. Devuelve qué puestos de la fila subieron y a qué hueco.
+ */
+export function fillParked(state: GameState): { state: GameState; taken: { index: number; slot: number }[] } {
+  const taken: { index: number; slot: number }[] = [];
+  const used = new Set<number>();
+  const order = state.slots
+    .map((p, slot) => ({ p, slot }))
+    .filter((x): x is { p: Parked; slot: number } => x.p !== null)
+    .sort((a, b) => a.p.arrival - b.p.arrival);
+  for (const { p, slot } of order) {
+    let need = VEHICLES[p.vehicle.kind].capacity - p.filled;
+    for (let i = 0; i < state.queue.length && need > 0; i++) {
+      if (used.has(i) || state.queue[i] !== p.vehicle.color) continue;
+      used.add(i);
+      taken.push({ index: i, slot });
+      need--;
+    }
+  }
+  const next: GameState = {
+    ...state,
+    slots: state.slots.map(() => null),
+    queue: state.queue.filter((_, i) => !used.has(i)),
+  };
+  return { state: { ...next, status: computeStatus(next) }, taken };
+}
+
+/** Poder Revelar: se ven los ocultos y se va la niebla. */
+export function revealAll(state: GameState): GameState {
+  return { ...state, revealed: true };
 }

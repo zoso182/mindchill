@@ -43,7 +43,11 @@ export type Inventory = Record<PowerId, number>;
 
 export function powers(): Inventory {
   const start = Object.fromEntries(Object.keys(POWERS).map((id) => [id, STARTING_POWERS])) as Inventory;
-  return { ...start, ...load<Partial<Inventory>>(POWERS_KEY, {}) };
+  const saved = load<Partial<Inventory> & { vip?: number }>(POWERS_KEY, {});
+  // El VIP pasó a llamarse Grúa: se conservan los que había.
+  if (saved.vip !== undefined && saved.grua === undefined) saved.grua = saved.vip;
+  delete saved.vip;
+  return { ...start, ...saved };
 }
 
 /** Suma (o resta, con negativo) a un poder. */
@@ -54,7 +58,7 @@ export function addPower(id: PowerId, amount: number): Inventory {
   return inv;
 }
 
-/** Premio por superar un nivel por primera vez: uno de cada poder. */
+/** Premio por superar un nivel por primera vez: uno de cada poder. (Al repetirlo, se elige uno con `addPower`.) */
 export function rewardAll(): Inventory {
   for (const id of Object.keys(POWERS) as PowerId[]) addPower(id, 1);
   return powers();

@@ -1,5 +1,6 @@
 import { VEHICLES } from '../config';
-import { exitBlocker, Occupancy } from './grid';
+import { moveBlocker, occupancyOf } from './engine';
+import type { Occupancy } from './grid';
 import type { GameState, Vehicle } from './types';
 
 /**
@@ -23,7 +24,7 @@ export function hint(state: GameState, plan?: readonly string[]): string | null 
     const done = plan.length - state.lot.length;
     if (plan.indexOf(nextInPlan) === done) return nextInPlan;
   }
-  const occ = new Occupancy(state.cols, state.rows, state.lot);
+  const occ = occupancyOf(state);
   const byId = new Map(state.lot.map((v) => [v.id, v]));
 
   const covered = new Map<string, number>();
@@ -51,24 +52,26 @@ export function hint(state: GameState, plan?: readonly string[]): string | null 
     const candidates = state.lot.filter((v) => v.color === color);
     let best: { id: string; steps: number } | null = null;
     for (const v of candidates) {
-      const chain = unblockChain(occ, byId, v);
+      const chain = unblockChain(occ, state.lot, byId, v);
       if (chain && (!best || chain.steps < best.steps)) best = chain;
     }
     if (best) return best.id;
   }
-  return state.lot.find((v) => exitBlocker(occ, v) === null)?.id ?? null;
+  return state.lot.find((v) => moveBlocker(occ, state.lot, v) === null)?.id ?? null;
 }
 
-/** Sigue "quién bloquea a quién" hasta un vehículo que sí puede salir. */
-function unblockChain(occ: Occupancy, byId: Map<string, Vehicle>, start: Vehicle): { id: string; steps: number } | null {
+/** Sigue "quién bloquea a quién" (o quién tiene la llave) hasta un vehículo que sí puede salir. */
+function unblockChain(occ: Occupancy, lot: readonly Vehicle[], byId: Map<string, Vehicle>, start: Vehicle): { id: string; steps: number } | null {
   const seen = new Set<string>();
   let current = start;
   for (let steps = 0; ; steps++) {
     if (seen.has(current.id)) return null;
     seen.add(current.id);
-    const blocker = exitBlocker(occ, current);
+    const blocker = moveBlocker(occ, lot, current);
     if (blocker === null) return { id: current.id, steps };
-    current = byId.get(blocker)!;
+    const next = byId.get(blocker.id);
+    if (!next) return null;
+    current = next;
   }
 }
 
