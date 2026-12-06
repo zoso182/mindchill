@@ -343,7 +343,7 @@ describe('candados y obstáculos', () => {
       rows: 4,
       slots: 2,
       vehicles: [car('a', 'auto', 'coral', 1, 2, 'N'), car('b', 'auto', 'azul', 0, 1, 'N')],
-      obstacles: [{ id: 'o1', kind: 'obras', x: 1, y: 0, w: 1, h: 1 }],
+      obstacles: [{ id: 'o1', kind: 'obras', x: 1, y: 0, w: 1, h: 1, arrow: 'N' }],
       queue: [...repeat('azul', 4), ...repeat('coral', 4)],
     };
     expect(validateLevel(level)).toEqual([]);
@@ -351,6 +351,72 @@ describe('candados y obstáculos', () => {
     expect(s.tap('a')).toEqual({ type: 'blocked', vehicleId: 'a', blockerId: 'o1' });
     s.tap('b');
     expect(s.state.status).toBe('lost');
+  });
+});
+
+describe('desvíos', () => {
+  const obs = (arrow: Dir) => [{ id: 'o1', kind: 'obras' as const, x: 2, y: 0, w: 1, h: 1, arrow }];
+
+  it('el coche que llega a un desvío gira hacia la flecha y sale', async () => {
+    const { exitPath } = await import('./grid');
+    // Coche en (2,3) mirando al norte; obstáculo en (2,0) con flecha al este.
+    const a = car('a', 'auto', 'coral', 2, 3, 'N');
+    const path = exitPath(new Occupancy(5, 5, [a], obs('E')), a);
+    expect(path.blocker).toBeNull();
+    expect(path.turns).toEqual([{ at: 2, dir: 'E', obstacle: 'o1' }]);
+    expect(path.cells.at(-1)).toEqual([4, 1]);
+  });
+
+  it('tras el desvío, otro coche puede bloquearlo', () => {
+    const a = car('a', 'auto', 'coral', 2, 3, 'N');
+    const b = car('b', 'auto', 'azul', 3, 1, 'N');
+    expect(exitBlocker(new Occupancy(5, 5, [a, b], obs('E')), a)).toBe('b');
+  });
+
+  it('si la flecha apunta por donde vino, vuelve hacia atrás', async () => {
+    const { exitPath } = await import('./grid');
+    const a = car('a', 'auto', 'coral', 2, 2, 'N');
+    const path = exitPath(new Occupancy(5, 5, [a], obs('S')), a);
+    expect(path.blocker).toBeNull();
+    expect(path.dir).toBe('S');
+  });
+
+  it('si la flecha apunta contra el propio obstáculo, bloquea', () => {
+    const a = car('a', 'auto', 'coral', 2, 2, 'N');
+    expect(exitBlocker(new Occupancy(5, 5, [a], obs('N')), a)).toBe('o1');
+  });
+});
+
+describe('emergencias', () => {
+  const level = (): Level => ({
+    cols: 4,
+    rows: 4,
+    slots: 3,
+    vehicles: [
+      { ...car('amb', 'ambulancia', 'medico', 0, 0, 'N'), deadline: 2 },
+      car('a', 'auto', 'coral', 2, 0, 'N'),
+      car('b', 'auto', 'azul', 3, 0, 'N'),
+    ],
+    queue: [...repeat('coral', 4), ...repeat('azul', 2), ...repeat('medico', 4), ...repeat('azul', 2)],
+  });
+
+  it('médicos y bomberos suben aunque no estén al frente', () => {
+    const s = new Session(level());
+    s.tap('amb');
+    expect(s.state.queue).toEqual([...repeat('coral', 4), ...repeat('azul', 4)]);
+    expect(s.state.slots[0]).toBeNull();
+  });
+
+  it('si la emergencia no sale a tiempo, se pierde; con jugadas extra se sigue', () => {
+    const s = new Session(level());
+    s.tap('a');
+    expect(s.state.status).toBe('playing');
+    s.tap('b');
+    expect(s.state.status).toBe('lost');
+    s.extendDeadlines(5);
+    expect(s.state.status).toBe('playing');
+    expect(s.state.lot.find((v) => v.id === 'amb')!.deadline).toBe(7);
+    expect(s.moves).toBe(2);
   });
 });
 

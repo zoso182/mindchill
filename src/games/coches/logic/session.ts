@@ -1,5 +1,5 @@
 import type { PowerId } from '../config';
-import { addSlot, board, crane, createState, fillParked, revealAll, sortColors, tap } from './engine';
+import { addSlot, board, crane, createState, extendDeadlines, fillParked, revealAll, sortColors, tap } from './engine';
 import type { GameState, Level, TapOutcome } from './types';
 
 interface Step {
@@ -34,6 +34,11 @@ export class Session {
   /** Un hueco más: con el poder, o gratis al quedarse sin salida. */
   addSlot(free = false): void {
     this.push(free ? { state: addSlot(this.state), free } : { state: addSlot(this.state), power: 'hueco' });
+  }
+
+  /** Más jugadas para las emergencias (ayuda gratis al acabarse el plazo). */
+  extendDeadlines(extra: number): void {
+    this.push({ state: extendDeadlines(this.state, extra), free: true });
   }
 
   /**

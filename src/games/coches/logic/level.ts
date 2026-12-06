@@ -1,9 +1,9 @@
 import type { Rng } from '../../../core/rng';
-import { COLORS, VEHICLES, type ColorId } from '../config';
+import { ALL_COLORS, EMERGENCY, VEHICLES, type ColorId } from '../config';
 import { cellsOf, obstacleCells, Occupancy } from './grid';
 import { DIRS, type Level, type Vehicle } from './types';
 
-const COLOR_IDS = new Set<string>(COLORS.map((c) => c.id));
+const COLOR_IDS = new Set<string>(ALL_COLORS.map((c) => c.id));
 
 /** Asientos por color: cuántos pasajeros de cada color hacen falta. */
 export function seatsByColor(vehicles: readonly Vehicle[]): Map<ColorId, number> {
@@ -32,6 +32,8 @@ export function validateLevel(level: Level): string[] {
     if (ids.has(v.id)) errors.push(`Id repetido: ${v.id}.`);
     ids.add(v.id);
     if (!COLOR_IDS.has(v.color)) errors.push(`${v.id}: color desconocido "${v.color}".`);
+    const fixed = (EMERGENCY as Record<string, string>)[v.kind];
+    if (fixed && v.color !== fixed) errors.push(`${v.id}: una emergencia debe ser de color ${fixed}.`);
     if (v.lockedBy && !level.vehicles.some((o) => o.id === v.lockedBy)) errors.push(`${v.id}: su llave (${v.lockedBy}) no existe.`);
     for (const [x, y] of cellsOf(v)) {
       if (x < 0 || y < 0 || x >= level.cols || y >= level.rows) errors.push(`${v.id}: se sale del aparcamiento.`);

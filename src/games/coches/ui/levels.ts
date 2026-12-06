@@ -2,7 +2,7 @@ import type { GameContext } from '../../../core/game';
 import { POWERS, SPECIALS, type PowerId } from '../config';
 import { levelLook } from '../logic/generator';
 import { difficultyFor, specialFor } from '../logic/progression';
-import { frontier, powers, records } from '../progress';
+import { frontier, powers, records, unlockedPowers } from '../progress';
 import { ENVIRONMENTS } from './environments';
 import { ICON, stars } from './icons';
 import { clock } from './screen';
@@ -59,7 +59,7 @@ export function renderLevels(root: HTMLElement, ctx: GameContext): () => void {
       <div class="stats">
         <div class="done"><b>${done}</b><span>niveles<br />superados</span></div>
         <div class="inv" aria-label="Poderes">
-          ${(Object.keys(POWERS) as PowerId[]).map((id) => `<span class="stat-power power-${id}" title="${POWERS[id].name}" aria-label="${POWERS[id].name}: ${inv[id]}">${ICON[id]}${inv[id]}</span>`).join('')}
+          ${unlockedPowers().map((id: PowerId) => `<span class="stat-power power-${id}" title="${POWERS[id].name}" aria-label="${POWERS[id].name}: ${inv[id]}">${ICON[id]}${inv[id]}</span>`).join('')}
         </div>
       </div>
 

@@ -1,11 +1,12 @@
 import { load, save } from '../../core/storage';
-import { POWERS, STARTING_POWERS, type PowerId } from './config';
+import { POWER_UNLOCK, POWERS, STARTING_POWERS, type PowerId } from './config';
 
 /** Lo que se guarda del progreso en Coches (en este dispositivo). */
 
 const FRONTIER_KEY = 'coches:level';
 const RECORDS_KEY = 'coches:records';
 const POWERS_KEY = 'coches:powers';
+const SEEN_KEY = 'coches:seen';
 
 export interface LevelRecord {
   /** Mejor tiempo, en segundos. */
@@ -58,8 +59,24 @@ export function addPower(id: PowerId, amount: number): Inventory {
   return inv;
 }
 
-/** Premio por superar un nivel por primera vez: uno de cada poder. (Al repetirlo, se elige uno con `addPower`.) */
-export function rewardAll(): Inventory {
-  for (const id of Object.keys(POWERS) as PowerId[]) addPower(id, 1);
+/** Poderes disponibles: van apareciendo según el nivel alcanzado. */
+export function unlockedPowers(level = frontier()): PowerId[] {
+  const reached = Math.max(level, frontier());
+  return (Object.keys(POWERS) as PowerId[]).filter((id) => POWER_UNLOCK[id] <= reached);
+}
+
+/** Premio por superar un nivel por primera vez: uno de cada poder disponible. (Al repetirlo, se elige uno con `addPower`.) */
+export function rewardAll(ids: PowerId[] = unlockedPowers()): Inventory {
+  for (const id of ids) addPower(id, 1);
   return powers();
+}
+
+/** Explicaciones ya vistas (poderes y novedades), para mostrarlas solo una vez. */
+export function seen(key: string): boolean {
+  return load<string[]>(SEEN_KEY, []).includes(key);
+}
+
+export function markSeen(key: string): void {
+  const all = load<string[]>(SEEN_KEY, []);
+  if (!all.includes(key)) save(SEEN_KEY, [...all, key]);
 }

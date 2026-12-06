@@ -29,9 +29,14 @@ export interface Vehicle {
   hidden?: boolean;
   /** Con candado: no sale hasta que el vehículo con este id deja el aparcamiento. */
   lockedBy?: string;
+  /** Emergencia: debe salir del aparcamiento antes de esta jugada. */
+  deadline?: number;
 }
 
-/** Obstáculo fijo: un rectángulo de celdas que nunca se mueve. */
+/**
+ * Obstáculo fijo: un rectángulo de celdas que nunca se mueve. Es un desvío:
+ * el vehículo que llega a él gira hacia su flecha.
+ */
 export interface Obstacle {
   id: string;
   kind: ObstacleKind;
@@ -39,6 +44,7 @@ export interface Obstacle {
   y: number;
   w: number;
   h: number;
+  arrow: Dir;
 }
 
 /** Un nivel completo, listo para jugar. */
@@ -78,6 +84,10 @@ export interface GameState {
   status: Status;
   /** Poder Revelar usado: se ven los ocultos y no hay niebla. */
   revealed?: boolean;
+  /** Hay niebla en la fila. */
+  fog?: boolean;
+  /** Jugadas hechas (vehículos sacados), para los plazos de emergencia. */
+  moves: number;
 }
 
 /** Qué pasó al tocar un vehículo (para animaciones y sonidos). */

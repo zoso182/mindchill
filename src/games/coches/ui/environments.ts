@@ -428,7 +428,7 @@ const AEROPUERTO_DAY: Palette = {
 const AEROPUERTO: Environment = {
   name: 'Aeropuerto',
   day: AEROPUERTO_DAY,
-  night: nightOf(AEROPUERTO_DAY, { glass: '#35506A', door: '#F3D49B', signText: '#F5C542', sign: '#14171D', board: '#14171D', boardLine: '#F5C542', towerTop: '#F3D49B' }),
+  night: nightOf(AEROPUERTO_DAY, { ground: '#2A2F37', tile: 'rgba(255,255,255,.035)', glass: '#35506A', door: '#F3D49B', signText: '#F5C542', sign: '#14171D', board: '#14171D', boardLine: '#F5C542', towerTop: '#F3D49B' }),
   draw(g, p) {
     rect(g, 0, 0, W, streetTop, p.ground);
     const pattern = svg('pattern', { id: 'big-tiles', width: 36, height: 36, patternUnits: 'userSpaceOnUse' }, g);
@@ -490,7 +490,7 @@ const TERMINAL_DAY: Palette = {
 const TERMINAL: Environment = {
   name: 'Terminal de buses',
   day: TERMINAL_DAY,
-  night: nightOf(TERMINAL_DAY, { window: 'rgba(255,214,140,.7)', door: '#F3D49B', busWindow: '#F3D49B', boothWindow: '#F3D49B', signText: '#F3D49B', sign: '#14171D', stripe: '#8C7A45' }),
+  night: nightOf(TERMINAL_DAY, { ground: '#2C2F34', tile: 'rgba(255,255,255,.035)', window: 'rgba(255,214,140,.7)', door: '#F3D49B', busWindow: '#F3D49B', boothWindow: '#F3D49B', signText: '#F3D49B', sign: '#14171D', stripe: '#8C7A45' }),
   draw(g, p) {
     rect(g, 0, 0, W, streetTop, p.ground);
     // Sala de espera con su puerta.
@@ -550,7 +550,7 @@ const ESTADIO_DAY: Palette = {
 const ESTADIO: Environment = {
   name: 'Estadio',
   day: ESTADIO_DAY,
-  night: nightOf(ESTADIO_DAY, { field: '#3E6B3A', fieldLine: 'rgba(255,255,255,.55)', door: '#F3D49B', signText: '#FFFFFF', sign: '#B04A44' }),
+  night: nightOf(ESTADIO_DAY, { ground: '#2A2F2E', tile: 'rgba(255,255,255,.035)', field: '#3E6B3A', fieldLine: 'rgba(255,255,255,.55)', door: '#F3D49B', signText: '#FFFFFF', sign: '#B04A44' }),
   draw(g, p) {
     rect(g, 0, 0, W, streetTop, p.ground);
     for (let r = 40; r < 260; r += 36) svg('circle', { cx: 195, cy: 230, r, fill: 'none', stroke: p.ring, 'stroke-width': 10 }, g);
@@ -615,7 +615,7 @@ const MALL_DAY: Palette = {
 const MALL: Environment = {
   name: 'Centro comercial',
   day: MALL_DAY,
-  night: nightOf(MALL_DAY, { window: 'rgba(255,214,140,.75)', door: '#F3D49B', signText: '#FFFFFF', sign: '#7A5BB8' }),
+  night: nightOf(MALL_DAY, { ground: '#2C2D36', tile: 'rgba(255,255,255,.035)', window: 'rgba(255,214,140,.75)', door: '#F3D49B', signText: '#FFFFFF', sign: '#7A5BB8' }),
   draw(g, p) {
     rect(g, 0, 0, W, streetTop, p.ground);
     const pattern = svg('pattern', { id: 'mall-floor', width: 40, height: 40, patternUnits: 'userSpaceOnUse' }, g);
@@ -682,7 +682,7 @@ const BARRIO_DAY: Palette = {
 const BARRIO: Environment = {
   name: 'Barrio fino',
   day: BARRIO_DAY,
-  night: nightOf(BARRIO_DAY, { door: '#F3D49B', pool: '#2A5C78', poolIn: '#3B7A99' }),
+  night: nightOf(BARRIO_DAY, { ground: '#2A302D', tile: 'rgba(255,255,255,.035)', door: '#F3D49B', pool: '#2A5C78', poolIn: '#3B7A99' }),
   draw(g, p) {
     rect(g, 0, 0, W, streetTop, p.grass);
     rect(g, 0, sourceBottom, W, streetTop - sourceBottom, p.ground);
@@ -740,7 +740,7 @@ const CALLEJON_DAY: Palette = {
 const CALLEJON: Environment = {
   name: 'Callejón',
   day: CALLEJON_DAY,
-  night: nightOf(CALLEJON_DAY, { bulb: '#FFD88A', door: '#F3D49B', puddle: '#2E4456', cat: '#B87038', catIn: '#D9D2C5' }),
+  night: nightOf(CALLEJON_DAY, { ground: '#2B2C30', tile: 'rgba(255,255,255,.035)', bulb: '#FFD88A', door: '#F3D49B', puddle: '#2E4456', cat: '#B87038', catIn: '#D9D2C5' }),
   draw(g, p) {
     rect(g, 0, 0, W, streetTop, p.ground);
     const pattern = svg('pattern', { id: 'cobble', width: 16, height: 12, patternUnits: 'userSpaceOnUse' }, g);
