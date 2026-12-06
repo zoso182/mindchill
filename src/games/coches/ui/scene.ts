@@ -2,7 +2,7 @@ import { ALL_COLORS, FOG_VISIBLE, QUEUE_VISIBLE, VEHICLES } from '../config';
 import { cellsOf, exitBlocker, exitPath, freeSteps, Occupancy } from '../logic/grid';
 import type { GeneratedLevel } from '../logic/generator';
 import { DIRS, type GameState, type Obstacle, type Vehicle } from '../logic/types';
-import { ART_SIZE, drawPerson, drawVehicle, MYSTERY } from './art';
+import { ART_SIZE, drawPerson, drawSeated, drawVehicle, headMark, MYSTERY, type Seat } from './art';
 import { drawObstacle } from './obstacles';
 import { drawEnvironment } from './environments';
 import { LAYOUT, setSceneHeight } from './layout';
@@ -23,6 +23,10 @@ interface VehicleEl {
   g: SVGGElement;
   art: SVGGElement;
   halo: SVGRectElement;
+  /** Asientos del dibujo y cuántos van ocupados. */
+  seats: Seat[];
+  seated: number;
+  seatLayer: SVGGElement;
   /** Candado o llave encima del coche. */
   tag?: SVGGElement;
 }
@@ -49,7 +53,6 @@ export class Scene {
   private moving = svg('g');
   private top = svg('g');
   private palette!: ReturnType<typeof drawEnvironment>;
-  private badges: { g: SVGGElement; text: SVGTextElement }[] = [];
   private tail!: { g: SVGGElement; text: SVGTextElement };
   private vehicles = new Map<string, VehicleEl>();
   /** Ocultos que ya mostraron su color (no se vuelven a tapar). */
@@ -150,8 +153,6 @@ export class Scene {
     if (count === this.bayCount) return;
     this.bayCount = count;
     this.baysLayer.replaceChildren();
-    for (const b of this.badges) b.g.remove();
-    this.badges = [];
     for (let i = 0; i < count; i++) {
       const { x, y } = this.bayCenter(i);
       svg('rect', {
@@ -166,12 +167,6 @@ export class Scene {
         'stroke-dasharray': '4 3',
         transform: `translate(${x} ${y}) rotate(${BAY.tilt})`,
       }, this.baysLayer);
-      // Contador sobre el vehículo aparcado: "subidos/capacidad".
-      const g = svg('g', { class: 'badge', transform: `translate(${x - 8} ${y + 34})` }, this.top);
-      svg('rect', { x: -11, y: -6, width: 22, height: 12, rx: 6, fill: 'rgba(30,34,42,.72)' }, g);
-      const text = svg('text', { y: 3, 'text-anchor': 'middle', fill: '#fff' }, g);
-      g.style.display = 'none';
-      this.badges.push({ g, text });
     }
   }
 
@@ -211,7 +206,7 @@ export class Scene {
     let el = this.vehicles.get(v.id);
     if (!el) {
       const g = svg('g', { class: 'vehicle', 'data-id': v.id });
-      el = { v, g, art: svg('g'), halo: svg('rect'), look: '' };
+      el = { v, g, art: svg('g'), halo: svg('rect'), look: '', seats: [], seated: 0, seatLayer: svg('g') };
       this.vehicles.set(v.id, el);
     }
     el.v = v;
@@ -255,6 +250,14 @@ export class Scene {
       shackle?.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-4px)' }], { duration: 250, fill: 'forwards' });
       tag.firstElementChild!.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1.3)', opacity: 1, offset: 0.5 }, { transform: 'scale(0.2)', opacity: 0 }], { duration: 650, delay: 200, fill: 'forwards' })
         .finished.then(() => tag.remove(), () => tag.remove());
+    }
+    // La llave ya abrió: deja de tapar los asientos del que salió.
+    for (const el of this.vehicles.values()) {
+      if (!el.tag || el.v.lockedBy || inLot.has(el.v.id)) continue;
+      const tag = el.tag;
+      el.tag = undefined;
+      if (!animate) tag.remove();
+      else tag.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, delay: 300, fill: 'forwards' }).finished.then(() => tag.remove(), () => tag.remove());
     }
   }
 
@@ -302,11 +305,16 @@ export class Scene {
     if (look === el.look) return;
     const first = !el.look;
     el.look = look;
-    const { art, halo } = drawVehicle(el.v.kind, HEX.get(el.v.color) ?? '#999', look === '?');
+    const { art, halo, seats } = drawVehicle(el.v.kind, HEX.get(el.v.color) ?? '#999', look === '?');
     el.art.replaceWith(art);
     if (!el.art.parentNode) el.g.appendChild(art);
     el.art = art;
     el.halo = halo;
+    el.seats = seats;
+    el.seatLayer = svg('g', {}, art);
+    const seated = el.seated;
+    el.seated = 0;
+    this.seatEl(el, seated, false);
     if (animate && !first) {
       art.animate([{ transform: 'scale(1,1)' }, { transform: 'scale(0.2,1.15)' }, { transform: 'scale(1,1)' }], { duration: 360, easing: 'ease-out' });
     }
@@ -383,12 +391,12 @@ export class Scene {
         el.g.appendChild(el.tag);
       }
     }
-    for (const el of this.vehicles.values()) if (!inLot.has(el.v.id) && el.v.lockedBy) {
+    for (const el of this.vehicles.values()) if (!inLot.has(el.v.id)) {
       el.tag?.remove();
       el.tag = undefined;
     }
     this.updateDeadlines(state);
-    this.updateBadges(state);
+    this.updateSeats(state);
     for (const g of this.persons.values()) g.remove();
     this.persons.clear();
     this.personLook.clear();
@@ -396,22 +404,34 @@ export class Scene {
     this.renderQueue(state, true);
   }
 
-  updateBadges(state: GameState): void {
-    state.slots.forEach((p, i) => {
-      this.setBadge(i, p ? `${p.filled}/${VEHICLES[p.vehicle.kind].capacity}` : '');
-    });
+  /** Sienta en cada vehículo aparcado a los que ya subieron. */
+  updateSeats(state: GameState): void {
+    for (const p of state.slots) if (p) this.seat(p.vehicle.id, p.filled, false);
   }
 
-  /** Pone un contador en un hueco (al llegar un coche). */
-  badge(i: number, label: string): void {
-    this.setBadge(i, label);
+  private seat(vehicleId: string, n: number, animate = true): void {
+    const el = this.vehicles.get(vehicleId);
+    if (el) this.seatEl(el, n, animate);
   }
 
-  private setBadge(i: number, label: string): void {
-    const badge = this.badges[i];
-    if (!badge) return;
-    badge.text.textContent = label;
-    badge.g.style.display = label ? '' : 'none';
+  /** Deja `n` pasajeros sentados en el vehículo (los nuevos aparecen en su asiento). */
+  private seatEl(el: VehicleEl, n: number, animate = true): void {
+    n = Math.min(n, el.seats.length);
+    while (el.seated > n) {
+      el.seatLayer.lastElementChild?.remove();
+      el.seated--;
+    }
+    const color = HEX.get(el.v.color) ?? '#999';
+    const role = el.v.color === 'medico' || el.v.color === 'bombero' ? el.v.color : undefined;
+    for (; el.seated < n; el.seated++) {
+      const p = drawSeated(color, el.seats[el.seated], role);
+      el.seatLayer.appendChild(p);
+      if (animate) {
+        const { x, y } = el.seats[el.seated];
+        p.style.transformOrigin = `${x}px ${y}px`;
+        p.animate([{ transform: 'scale(1.6)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 220, easing: 'ease-out' });
+      }
+    }
   }
 
   // ——— Animaciones ———
@@ -651,11 +671,13 @@ export class Scene {
       this.walkTo(person, from, to, walk);
     }
     this.renderQueue(state, false);
-    // El número del hueco cambia cuando la persona llega.
+    // La persona se sienta cuando llega.
     const parked = state.slots[slot];
-    const vehicle = this.vehicles.get(departedId ?? '');
-    const cap = parked ? VEHICLES[parked.vehicle.kind].capacity : vehicle ? VEHICLES[vehicle.v.kind].capacity : 0;
-    setTimeout(() => this.setBadge(slot, parked ? `${parked.filled}/${cap}` : ''), walk / this.rate);
+    const el = this.vehicles.get(departedId ?? parked?.vehicle.id ?? '');
+    if (el) {
+      const n = departedId ? VEHICLES[el.v.kind].capacity : parked!.filled;
+      setTimeout(() => this.seatEl(el, n), walk / this.rate);
+    }
     if (departedId) this.depart(departedId, slot, walk);
     return walk;
   }
@@ -702,6 +724,7 @@ export class Scene {
       this.persons.delete(id);
       last = k * 70;
       this.walkTo(person, this.spots[index], stop, 520, last);
+      setTimeout(() => this.seatEl(el, el.seated + 1), (last + 520) / this.rate);
     });
     this.queueIds = this.queueIds.filter((id) => !ids.has(id));
     await new Promise<void>((r) => setTimeout(r, (last + 520) / this.rate));
@@ -741,11 +764,11 @@ export class Scene {
     await new Promise<void>((r) => setTimeout(r, (last + 560) / this.rate));
     before.slots.forEach((p, i) => {
       if (!p) return;
-      this.setBadge(i, `${VEHICLES[p.vehicle.kind].capacity}/${VEHICLES[p.vehicle.kind].capacity}`);
+      this.seat(p.vehicle.id, VEHICLES[p.vehicle.kind].capacity);
       this.depart(p.vehicle.id, i, 150 + i * 90);
     });
     await new Promise<void>((r) => setTimeout(r, 500 / this.rate));
-    this.updateBadges(state);
+    this.updateSeats(state);
   }
 
   /** Una persona camina hasta un vehículo y sube (se achica y desaparece). */
@@ -942,12 +965,7 @@ function queueSpots(): QueueSpot[] {
 function personArt(look: string): SVGGElement {
   if (look === MYSTERY) return drawPerson(MYSTERY);
   const g = drawPerson(HEX.get(look) ?? '#999');
-  if (look === 'bombero') {
-    svg('circle', { cx: 0, cy: -1.5, r: 4.2, fill: '#F2CF4A' }, g);
-    svg('rect', { x: -4.6, y: -2.2, width: 9.2, height: 1.6, rx: 0.8, fill: '#C9A227' }, g);
-  } else if (look === 'medico') {
-    svg('rect', { x: -1, y: -0.2, width: 2, height: 5.4, fill: '#E5484D' }, g);
-    svg('rect', { x: -2.7, y: 1.5, width: 5.4, height: 2, fill: '#E5484D' }, g);
-  }
+  // Médicos: cruz roja en la cabeza. Bomberos: casco con franja naranja.
+  headMark(g, 0, -1.5, 3.5, look);
   return g;
 }

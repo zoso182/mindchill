@@ -73,7 +73,7 @@ describe('validación de niveles', () => {
   it('la fila equilibrada tiene un pasajero por asiento', () => {
     const vehicles = [car('a', 'bus', 'coral', 0, 3, 'N'), car('b', 'van', 'azul', 1, 2, 'N'), car('c', 'auto', 'verde', 2, 1, 'N')];
     const queue = balancedQueue(vehicles, createRng(1));
-    expect(queue).toHaveLength(28);
+    expect(queue).toHaveLength(24);
     const counts = new Map<string, number>();
     for (const c of queue) counts.set(c, (counts.get(c) ?? 0) + 1);
     expect(counts).toEqual(seatsByColor(vehicles));
