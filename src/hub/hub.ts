@@ -22,7 +22,6 @@ export function renderHub(root: HTMLElement, games: readonly PuzzleGame[], go: (
           <h1>MindChill</h1>
         </div>
       </header>
-      <p class="hub-intro">Puzzles para relajar la mente. Sin anuncios, sin prisas.</p>
       <ul class="game-list">
         ${games
           .map((g) => {

@@ -50,8 +50,8 @@ Los dibujos **nunca se estiran** para llenar celdas: mantienen sus proporciones 
 
 - El aparcamiento es una **cuadrícula**. En celdas, el auto y la van miden 2 y el bus 3.
 - Cada vehículo guarda la celda de su frente y una de **8 direcciones** (N, NE, E, SE, S, SO, O, NO). El cuerpo se extiende hacia atrás.
-- **Salir:** el vehículo avanza celda a celda en su dirección. Si encuentra otro vehículo o un obstáculo, ese es el que lo bloquea. En diagonal tampoco puede colarse entre las dos mitades de otro vehículo en diagonal. Si tiene candado, no sale hasta que el vehículo con su llave deja el aparcamiento.
-- **Subir:** la primera persona de la fila sube al vehículo de su color que llegó antes a los huecos. Se repite mientras se pueda. Con el Imán activo, puede subir cualquiera de las primeras 24 personas.
+- **Salir:** el vehículo avanza celda a celda en su dirección. Si encuentra otro vehículo, ese es el que lo bloquea. Si llega a un obstáculo, gira hacia la flecha de su cartel y sigue (si la flecha apunta por donde vino, da media vuelta; si apunta contra el propio obstáculo, queda bloqueado). En diagonal tampoco puede colarse entre las dos mitades de otro vehículo en diagonal. Si tiene candado, no sale hasta que el vehículo con su llave deja el aparcamiento.
+- **Subir:** la primera persona de la fila sube al vehículo de su color que llegó antes a los huecos. Se repite mientras se pueda. Con el Imán activo, puede subir cualquiera de las primeras 24 personas. Médicos y bomberos suben a su vehículo desde cualquier puesto visible de la fila.
 - **Perder:** no queda ninguna jugada útil. Puede ser porque los huecos están llenos y nadie puede subir, o porque ningún vehículo puede salir.
 - El código está en `src/games/coches/logic/`, con sus pruebas en `logic.test.ts`.
 
@@ -82,7 +82,7 @@ La dificultad combina cuatro palancas: **colores, huecos, enredo y diagonales**.
 
 ### 2.6 Poderes
 
-Solo iconos, cada uno con su color, en una barra que se desliza de lado si no caben. Se empieza con **10 de cada uno**. Al superar un nivel **por primera vez** se gana **uno de cada tipo**; al **repetirlo**, se **elige uno**. Deshacer una jugada con poder, o reiniciar, devuelve los poderes usados.
+Solo iconos, cada uno con su color, en una barra que se desliza de lado si no caben. **Aparecen poco a poco:** Hueco desde el nivel 1, Grúa desde el 4, Ordenar desde el 6, Rellenar desde el 9, Imán desde el 12 y Revelar desde el 15. La primera vez que aparece cada uno, un pequeño recorrido lo señala y explica. Se empieza con **10 de cada uno**. Al superar un nivel **por primera vez** se gana **uno de cada tipo**; al **repetirlo**, se **elige uno**. Deshacer una jugada con poder, o reiniciar, devuelve los poderes usados.
 
 | Poder | Qué hace |
 |---|---|
@@ -100,8 +100,9 @@ Ideas descartadas: congelar (no hay reloj que presione) y cambiar personas de la
 ### 2.7 Más dificultad
 
 - **Coches ocultos:** en Avanzado, Difícil y GOAT, parte de los coches que empiezan bloqueados se ven grises con "?" y muestran su color cuando ya nada los bloquea.
-- **Obstáculos fijos:** ocupan celdas y nunca se mueven. Tres tipos: *obras* (valla y conos, 1×2), *marcha* (gente con pancartas, 2×2) e *incendio* (contenedor en llamas con extintor, 2×2). Colores neutros para no confundirse con pasajeros. Desde Fácil (a veces 1) hasta GOAT (2–3).
+- **Desvíos:** obstáculos fijos que nunca se mueven y no se cruzan: el coche que llega gira hacia la flecha de su cartel naranja (siempre la misma, venga de donde venga). Tres tipos: *obras* (valla y conos, 1×2), *marcha* (persona con el puño en alto y un cartel "¡#$%&!", 2×2) e *incendio* (contenedor en llamas con extintor, 2×2). Desde Fácil (a veces 1) hasta GOAT (2–3).
 - **Candados:** un coche con candado no sale hasta que se va el coche que tiene su llave. Candado y llave llevan el mismo color de aro (dorado, blanco o celeste) para saber qué llave abre qué. Al tocarlo, el candado se sacude y brilla el coche de la llave. Desde Medio (a veces) hasta GOAT (1–2).
+- **Emergencias:** desde Medio, de vez en cuando, hay una ambulancia (4 médicos) o un camión de bomberos (8 bomberos). Llevan una cuenta atrás de jugadas: hay que sacarlas del aparcamiento antes de que llegue a 0, o se pierde; entonces se ofrecen 5 movimientos más, gratis. Su gente sube desde cualquier puesto visible de la fila. Médicos de blanco con cruz roja; bomberos de rojo con casco amarillo.
 - **Niebla:** solo se ven las primeras 8 personas de la fila; el resto aparece en gris tras una neblina. A veces en Avanzado, Difícil y GOAT.
 - **Niveles especiales** (15 % de los niveles desde el 6):
   - *Aparcamiento lleno:* muchos más coches, apretados.
@@ -113,9 +114,11 @@ Ideas descartadas: congelar (no hay reloj que presione) y cambiar personas de la
 - Todo sigue teniendo solución: los obstáculos se colocan antes que los coches, y la llave de cada candado es de un coche que en el plan del generador sale antes.
 - Descartado: contrarreloj (el juego es para relajarse). Los carriles de un sentido ya existen: cada coche solo sale hacia donde apunta.
 
+- **Novedades:** la primera vez que aparece cada una (ocultos, candados, niebla, desvíos, emergencias), el inicio del nivel la explica.
+
 ### 2.8 Pantallas
 
-1. **Portada de la colección.** Saludo, tarjeta grande de Coches con ilustración, progreso, botón para seguir y acceso a Niveles; tarjetas de "Próximamente".
+1. **Portada de la colección.** Saludo, logo, tarjeta grande de Coches con ilustración, progreso, botón para seguir y acceso a Niveles; tarjetas de "Próximamente".
 1. **Niveles.** Continuar la aventura, contador de niveles superados y de poderes, y la cuadrícula de niveles (color por dificultad, récord de cada uno, una estrella celeste en los especiales). Se puede repetir cualquier nivel desbloqueado.
 2. **Inicio de nivel.** Ambiente, número de nivel, estrellas de su dificultad (solo las que tiene; GOAT con fuego), nombre de la dificultad, aviso si es especial o tiene ocultos, candados o niebla, y botón Jugar.
 3. **Juego.**
@@ -124,6 +127,7 @@ Ideas descartadas: congelar (no hay reloj que presione) y cambiar personas de la
    - Después: el aparcamiento, rodeado de carriles. Ocupa todo el alto que sobra en la pantalla.
    - Arriba: volver, nivel con estrellas y personas restantes, y Deshacer, Pista y Reiniciar como iconos en celeste (para no confundirse con los poderes), y ajustes.
    - Abajo: la barra de poderes (solo iconos con su contador).
+   - Se pueden tocar coches seguidos sin esperar: cada coche sale al momento hacia su hueco mientras la gente sigue subiendo a los otros (si su hueco aún tiene un coche yéndose, espera en el carril).
 4. **Fin de nivel.** Victoria con tiempo y jugadas, récord del nivel y premio de poderes (uno de cada la primera vez; al repetir, eliges uno). Si pierdes: un hueco más gratis, deshacer o reintentar.
 5. **Reiniciar** pide confirmación.
 
@@ -217,8 +221,10 @@ src/
 | 2 | Prototipo jugable: generador de niveles infinitos con solución garantizada, dibujo, toques, animaciones, pistas, deshacer, inicio de nivel, día y noche (Calle), sonidos y vibración | ✅ |
 | 3 | Ajustes tras probarlo en el iPhone: rutas por los carriles, retroceso al salir, choque real, proporciones, escala, tres ambientes, fila con rama, hueco extra, confirmar reinicio, récords guardados | ✅ |
 | 4 | Portada, pantalla de niveles y récords, poderes (hueco, VIP, ordenar), coches ocultos, niveles especiales, seis ambientes nuevos, acelerar manteniendo el dedo | ✅ |
-| 5 | Todo oscuro, seis poderes con iconos (grúa, rellenar, imán, revelar), herramientas arriba, obstáculos, candados, niebla, premio a elegir al repetir, hueco gratis al perder | ✅ en revisión |
-| 6 | Ajustar la dificultad jugando, sonidos más trabajados, segundo puzzle de la colección | Siguiente |
+| 5 | Todo oscuro, seis poderes con iconos (grúa, rellenar, imán, revelar), herramientas arriba, obstáculos, candados, niebla, premio a elegir al repetir, hueco gratis al perder | ✅ |
+| 6 | Tocar coches sin esperar, suelos más oscuros en los ambientes nuevos, desvíos, nueva marcha, emergencias (ambulancia y bomberos), poderes que aparecen poco a poco con su recorrido, explicación de novedades | ✅ en revisión |
+| 7 | Sonidos más trabajados (sin música) y ajustar la dificultad jugando | Siguiente |
+| 8 | Segundo puzzle de la colección | |
 
 ## 6. Decisiones tomadas
 

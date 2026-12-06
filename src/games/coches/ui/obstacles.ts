@@ -1,12 +1,15 @@
 import type { ObstacleKind } from '../config';
+import type { Dir } from '../logic/types';
 import { svg } from './svg';
+
+const TURN: Record<string, number> = { N: 0, E: 90, S: 180, W: 270 };
 
 /**
  * Obstáculos fijos del aparcamiento, vistos desde arriba. Se dibujan en un
  * rectángulo de `w` × `h` (en unidades de la escena) con esquina en 0,0.
  * Colores apagados y neutros: no se confunden con los pasajeros ni los coches.
  */
-export function drawObstacle(kind: ObstacleKind, w: number, h: number): SVGGElement {
+export function drawObstacle(kind: ObstacleKind, w: number, h: number, arrow: Dir): SVGGElement {
   const g = svg('g', { class: `obstacle obstacle-${kind}` });
   const pad = Math.min(w, h) * 0.08;
   // Base: una zona acordonada.
@@ -14,7 +17,23 @@ export function drawObstacle(kind: ObstacleKind, w: number, h: number): SVGGElem
   if (kind === 'obras') drawWorks(g, w, h);
   else if (kind === 'marcha') drawMarch(g, w, h);
   else drawFire(g, w, h);
+  detour(g, w, h, arrow);
   return g;
+}
+
+/** Cartel de desvío: flecha blanca sobre fondo naranja, hacia donde se va. */
+function detour(g: SVGGElement, w: number, h: number, arrow: Dir) {
+  const size = Math.min(w, h) * 0.5;
+  // En el borde del lado hacia el que desvía.
+  const off = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] }[arrow as 'N'] ?? [0, 0];
+  const cx = w / 2 + off[0] * (w / 2 - size * 0.45);
+  const cy = h / 2 + off[1] * (h / 2 - size * 0.45);
+  const s = svg('g', { class: 'detour', transform: `translate(${cx} ${cy}) rotate(${TURN[arrow] ?? 0})` }, g);
+  const r = size / 2;
+  svg('rect', { x: -r + 1.5, y: -r + 2, width: size, height: size, rx: size * 0.22, fill: 'rgba(0,0,0,.35)' }, s);
+  svg('rect', { x: -r, y: -r, width: size, height: size, rx: size * 0.22, fill: '#F39A4A', stroke: '#FFF4E6', 'stroke-width': 1.5 }, s);
+  const k = size / 24;
+  svg('path', { d: 'M12 19V6M6.5 11.5L12 6l5.5 5.5', transform: `translate(${-12 * k} ${-12 * k}) scale(${k})`, fill: 'none', stroke: '#fff', 'stroke-width': 3.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, s);
 }
 
 /** Obras: valla a rayas y conos. */
@@ -49,35 +68,26 @@ function drawWorks(g: SVGGElement, w: number, h: number) {
   svg('circle', { cx: long * 0.5, cy: short * 0.2, r: short * 0.06, fill: '#F2CF4A', class: 'blink' }, inner);
 }
 
-/** Marcha: gente con pancartas. */
+/** Marcha: una persona con el puño en alto y un cartel de protesta. */
 function drawMarch(g: SVGGElement, w: number, h: number) {
-  const tones = ['#C9B8A6', '#8E97A6', '#B7A99A', '#9AA3B0', '#D2C5B4', '#7F8896', '#BFB2A3'];
-  const spots = [
-    [0.25, 0.3], [0.5, 0.24], [0.75, 0.3], [0.2, 0.58], [0.45, 0.55], [0.7, 0.6], [0.32, 0.82], [0.6, 0.82], [0.85, 0.8],
-  ];
   const s = Math.min(w, h) / 80;
-  spots.forEach(([fx, fy], i) => {
-    const x = w * fx;
-    const y = h * fy;
-    const c = tones[i % tones.length];
-    const p = svg('g', { transform: `translate(${x} ${y}) scale(${s * 1.25})` }, g);
-    svg('ellipse', { cx: 1, cy: 2, rx: 7, ry: 4.5, fill: 'rgba(0,0,0,.25)' }, p);
-    svg('ellipse', { cx: 0, cy: 0.5, rx: 7, ry: 4.5, fill: c }, p);
-    svg('circle', { cx: 0, cy: -1.5, r: 3.8, fill: c }, p);
-    svg('circle', { cx: 0, cy: -1.5, r: 3.8, fill: 'rgba(0,0,0,.18)' }, p);
-  });
-  // Pancartas (desde arriba: rectángulos blancos con texto simulado).
-  const sign = (x: number, y: number, angle: number) => {
-    const sg = svg('g', { transform: `translate(${x} ${y}) rotate(${angle}) scale(${s})` }, g);
-    svg('rect', { x: -15, y: -7, width: 30, height: 14, rx: 2, fill: 'rgba(0,0,0,.3)', transform: 'translate(1.5 2)' }, sg);
-    svg('rect', { x: -15, y: -7, width: 30, height: 14, rx: 2, fill: '#F4F1EA' }, sg);
-    svg('rect', { x: -10, y: -3, width: 20, height: 2.5, rx: 1, fill: '#EF6B6B' }, sg);
-    svg('rect', { x: -8, y: 1.5, width: 16, height: 2, rx: 1, fill: '#8E97A6' }, sg);
-  };
-  sign(w * 0.38, h * 0.38, -8);
-  sign(w * 0.68, h * 0.7, 10);
-  // Megáfono.
-  svg('path', { d: `M${w * 0.16} ${h * 0.82}l${8 * s} ${-4 * s}v${8 * s}z`, fill: '#F2CF4A' }, g);
+  // Persona (de frente, como pictograma) con el puño en alto.
+  const p = svg('g', { transform: `translate(${w * 0.27} ${h * 0.58}) scale(${s})` }, g);
+  const skin = '#C9B8A6';
+  const shirt = '#8E97A6';
+  svg('ellipse', { cx: 2, cy: 25, rx: 13, ry: 4, fill: 'rgba(0,0,0,.25)' }, p);
+  svg('rect', { x: -8, y: 0, width: 16, height: 22, rx: 7, fill: shirt }, p);
+  svg('circle', { cx: 0, cy: -8, r: 7, fill: skin }, p);
+  svg('path', { d: 'M6 4L13 -12', stroke: shirt, 'stroke-width': 6, 'stroke-linecap': 'round' }, p);
+  svg('circle', { cx: 14, cy: -15, r: 4.6, fill: skin }, p);
+  svg('path', { d: 'M-6 5L-12 16', stroke: shirt, 'stroke-width': 6, 'stroke-linecap': 'round' }, p);
+  // Cartel en un palo.
+  const c = svg('g', { transform: `translate(${w * 0.66} ${h * 0.42}) rotate(6) scale(${s})` }, g);
+  svg('rect', { x: -1.5, y: 8, width: 3, height: 26, fill: '#A8774E' }, c);
+  svg('rect', { x: -21, y: -14, width: 44, height: 26, rx: 3, fill: 'rgba(0,0,0,.3)', transform: 'translate(2 2)' }, c);
+  svg('rect', { x: -22, y: -15, width: 44, height: 26, rx: 3, fill: '#F4F1EA' }, c);
+  const t = svg('text', { x: 0, y: 3, 'text-anchor': 'middle', fill: '#E5484D', class: 'protest' }, c);
+  t.textContent = '¡#$%&!';
 }
 
 /** Incendio: fuego en un contenedor, con un extintor y cinta de aviso. */

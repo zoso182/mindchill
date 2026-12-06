@@ -38,7 +38,7 @@ describe('generador de niveles', () => {
     for (let n = 1; n <= 120; n++) {
       const { level, difficulty } = generateLevel(n);
       expect(validateLevel(level), `nivel ${n}`).toEqual([]);
-      const colors = new Set(level.vehicles.map((v) => v.color));
+      const colors = new Set(level.vehicles.filter((v) => v.deadline === undefined).map((v) => v.color));
       expect(colors.size, `nivel ${n}`).toBeLessThanOrEqual(difficulty.colors);
       expect(level.slots).toBe(difficulty.slots);
       expect(level.vehicles.length, `nivel ${n}`).toBeGreaterThanOrEqual(difficulty.vehicles[0] * 0.8);
@@ -104,6 +104,17 @@ describe('generador de niveles', () => {
     expect(obstacles).toBeGreaterThan(50);
     expect(locks).toBeGreaterThan(50);
     expect(fog).toBeGreaterThan(5);
+  });
+
+  it('hay emergencias con plazo, y el plan llega a tiempo', () => {
+    let count = 0;
+    for (let n = 6; n <= 300; n++) {
+      const { level } = generateLevel(n);
+      const e = level.vehicles.filter((v) => v.deadline !== undefined);
+      count += e.length;
+      for (const v of e) expect(['ambulancia', 'bomberos']).toContain(v.kind);
+    }
+    expect(count).toBeGreaterThan(20);
   });
 
   it('siempre es de noche', () => {

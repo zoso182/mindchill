@@ -1,5 +1,5 @@
 import { createRng, type Rng } from '../../../core/rng';
-import { COLORS, OBSTACLES, SCENERIES, VEHICLES, type ColorId, type ObstacleKind, type SceneryId, type SpecialId, type Difficulty, type VehicleKind } from '../config';
+import { COLORS, EMERGENCY, OBSTACLES, isEmergency, SCENERIES, VEHICLES, type ColorId, type ObstacleKind, type SceneryId, type SpecialId, type Difficulty, type VehicleKind } from '../config';
 import { cellsOf, exitBlocker, Occupancy } from './grid';
 import { difficultyFor, levelSeed, specialFor } from './progression';
 import { DIRS, type Dir, type Level, type Obstacle, type Vehicle } from './types';
@@ -48,6 +48,7 @@ export function generateLevel(number: number): GeneratedLevel {
   const obstacleCount = minO + extras.int(maxO - minO + 1);
   const fog = special === 'niebla' || extras.next() < difficulty.fog;
   const lockCount = Math.floor(difficulty.locks) + (extras.next() < difficulty.locks % 1 ? 1 : 0);
+  const emergency = extras.next() < difficulty.emergency;
   // A veces el azar encaja pocos vehículos: se reintenta con otra semilla
   // (siempre las mismas, así el nivel sigue siendo repetible).
   let rng!: Rng;
@@ -70,6 +71,7 @@ export function generateLevel(number: number): GeneratedLevel {
     [rng, placed, cols, rows, obstacles] = [r, result, c, w, obs];
   }
   const plan = placed.map((v) => v.id).reverse();
+  if (emergency) addEmergency(extras, placed, plan, difficulty.emergencySlack);
   const byId = new Map(placed.map((v) => [v.id, v]));
   const queue = buildQueue(rng, plan.map((id) => byId.get(id)!), windowFor(difficulty));
   hide(rng, placed, cols, rows, obstacles, special === 'misterio' ? 1 : difficulty.hidden);
@@ -100,6 +102,7 @@ function hide(rng: Rng, vehicles: Vehicle[], cols: number, rows: number, obstacl
   if (share <= 0) return;
   const occ = new Occupancy(cols, rows, vehicles, obstacles);
   for (const v of vehicles) {
+    if (isEmergency(v.kind)) continue;
     if (exitBlocker(occ, v) !== null && rng.next() < share) v.hidden = true;
   }
 }
@@ -117,6 +120,7 @@ function lock(rng: Rng, vehicles: Vehicle[], plan: string[], cols: number, rows:
   const used = new Set<string>();
   const order = rng.shuffle(plan.slice(3));
   order.sort((a, b) => Number(exitBlocker(occ, byId.get(a)!) !== null) - Number(exitBlocker(occ, byId.get(b)!) !== null));
+  for (const v of vehicles) if (isEmergency(v.kind)) used.add(v.id);
   for (const id of order) {
     if (count <= 0) break;
     if (used.has(id)) continue;
@@ -131,7 +135,27 @@ function lock(rng: Rng, vehicles: Vehicle[], plan: string[], cols: number, rows:
   }
 }
 
-/** Obstáculos fijos al azar, sin tocarse entre ellos ni los bordes. */
+/**
+ * Emergencia: un vehículo del principio del plan pasa a ser ambulancia (si
+ * mide 2) o camión de bomberos (si es un bus). Tiene que salir del
+ * aparcamiento antes de cierto número de jugadas: las que necesita el plan
+ * más un margen.
+ */
+function addEmergency(rng: Rng, vehicles: Vehicle[], plan: string[], slack: number): void {
+  const byId = new Map(vehicles.map((v) => [v.id, v]));
+  const early = plan.slice(1, Math.max(2, Math.floor(plan.length * 0.6)));
+  const buses = early.filter((id) => byId.get(id)!.kind === 'bus');
+  const small = early.filter((id) => byId.get(id)!.kind !== 'bus');
+  const fire = buses.length > 0 && (small.length === 0 || rng.next() < 0.5);
+  const pool = fire ? buses : small;
+  if (!pool.length) return;
+  const v = byId.get(rng.pick(pool))!;
+  v.kind = fire ? 'bomberos' : 'ambulancia';
+  v.color = EMERGENCY[v.kind as keyof typeof EMERGENCY];
+  v.deadline = plan.indexOf(v.id) + 1 + slack;
+}
+
+/** Obstáculos fijos al azar, sin tocarse entre ellos ni los bordes. Cada uno desvía hacia su flecha. */
 function placeObstacles(rng: Rng, kinds: ObstacleKind[], cols: number, rows: number): Obstacle[] {
   const out: Obstacle[] = [];
   const near = (a: Obstacle, b: Obstacle) => a.x - 1 < b.x + b.w && b.x - 1 < a.x + a.w && a.y - 1 < b.y + b.h && b.y - 1 < a.y + a.h;
@@ -141,7 +165,7 @@ function placeObstacles(rng: Rng, kinds: ObstacleKind[], cols: number, rows: num
     const w = turn ? h0 : w0;
     const h = turn ? w0 : h0;
     for (let tries = 0; tries < 40; tries++) {
-      const o: Obstacle = { id: `o${i + 1}`, kind, x: 1 + rng.int(Math.max(1, cols - w - 1)), y: 1 + rng.int(Math.max(1, rows - h - 1)), w, h };
+      const o: Obstacle = { id: `o${i + 1}`, kind, x: 1 + rng.int(Math.max(1, cols - w - 1)), y: 1 + rng.int(Math.max(1, rows - h - 1)), w, h, arrow: rng.pick(STRAIGHT) };
       if (o.x + w > cols || o.y + h > rows || out.some((p) => near(o, p))) continue;
       out.push(o);
       return;

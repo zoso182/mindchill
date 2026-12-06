@@ -3,7 +3,7 @@
  * Todo lo que se ajusta al equilibrar el juego vive aquí.
  */
 
-export type VehicleKind = 'auto' | 'van' | 'bus';
+export type VehicleKind = 'auto' | 'van' | 'bus' | 'ambulancia' | 'bomberos';
 
 /** Capacidades en múltiplos de 4: así los pasajeros llegan en bloques que encajan. */
 /**
@@ -14,7 +14,18 @@ export const VEHICLES: Record<VehicleKind, { name: string; capacity: number; len
   auto: { name: 'Auto descapotable', capacity: 4, length: 2 },
   van: { name: 'Van', capacity: 8, length: 2 },
   bus: { name: 'Bus', capacity: 16, length: 3 },
+  ambulancia: { name: 'Ambulancia', capacity: 4, length: 2 },
+  bomberos: { name: 'Camión de bomberos', capacity: 8, length: 3 },
 };
+
+/** Vehículos de emergencia: su color es el de su gente (médicos o bomberos). */
+export const EMERGENCY = {
+  ambulancia: 'medico',
+  bomberos: 'bombero',
+} as const satisfies Partial<Record<VehicleKind, string>>;
+export const isEmergency = (kind: VehicleKind): boolean => kind in EMERGENCY;
+/** Jugadas extra que se ofrecen si se acaba el plazo de una emergencia. */
+export const EXTRA_MOVES = 5;
 
 /** 12 colores, en el orden en que se van sumando al subir la dificultad. */
 export const COLORS = [
@@ -32,7 +43,20 @@ export const COLORS = [
   { id: 'grafito', name: 'Grafito', hex: '#4A4F5C' },
 ] as const;
 
-export type ColorId = (typeof COLORS)[number]['id'];
+/** Colores de la gente de emergencias (no entran en la paleta normal). */
+export const EMERGENCY_COLORS = [
+  { id: 'medico', name: 'Médicos', hex: '#F4F5F7' },
+  { id: 'bombero', name: 'Bomberos', hex: '#D9402F' },
+] as const;
+
+export type ColorId = (typeof COLORS)[number]['id'] | (typeof EMERGENCY_COLORS)[number]['id'];
+export const ALL_COLORS: readonly { id: ColorId; name: string; hex: string }[] = [...COLORS, ...EMERGENCY_COLORS];
+
+/**
+ * Personas de la fila que se ven en pantalla (las demás esperan dentro).
+ * Médicos y bomberos suben desde cualquiera de estos puestos.
+ */
+export const QUEUE_VISIBLE = 72;
 
 export type DifficultyId = 'super-facil' | 'facil' | 'medio' | 'avanzado' | 'dificil' | 'goat';
 
@@ -60,6 +84,10 @@ export interface Difficulty {
   locks: number;
   /** Probabilidad de niebla sobre la fila (solo se ven las primeras personas). */
   fog: number;
+  /** Probabilidad de una emergencia (ambulancia o bomberos). */
+  emergency: number;
+  /** Jugadas de margen sobre el plan para sacar la emergencia. */
+  emergencySlack: number;
 }
 
 /**
@@ -68,12 +96,12 @@ export interface Difficulty {
  * que nunca quede todo tan pequeño que cueste tocar.
  */
 export const DIFFICULTIES: readonly Difficulty[] = [
-  { id: 'super-facil', name: 'Súper fácil', stars: 1, fire: false, colors: 4, slots: 7, vehicles: [10, 14], tangle: 0.15, diagonal: 0, hidden: 0, obstacles: [0, 0], locks: 0, fog: 0 },
-  { id: 'facil', name: 'Fácil', stars: 2, fire: false, colors: 5, slots: 7, vehicles: [14, 20], tangle: 0.3, diagonal: 0, hidden: 0, obstacles: [0, 1], locks: 0, fog: 0 },
-  { id: 'medio', name: 'Medio', stars: 3, fire: false, colors: 6, slots: 6, vehicles: [20, 28], tangle: 0.45, diagonal: 0, hidden: 0, obstacles: [0, 1], locks: 0.4, fog: 0 },
-  { id: 'avanzado', name: 'Avanzado', stars: 4, fire: false, colors: 8, slots: 6, vehicles: [26, 34], tangle: 0.6, diagonal: 0.15, hidden: 0.15, obstacles: [1, 2], locks: 0.8, fog: 0.15 },
-  { id: 'dificil', name: 'Difícil', stars: 5, fire: false, colors: 10, slots: 5, vehicles: [28, 36], tangle: 0.75, diagonal: 0.25, hidden: 0.3, obstacles: [1, 2], locks: 1.3, fog: 0.25 },
-  { id: 'goat', name: 'GOAT', stars: 5, fire: true, colors: 12, slots: 5, vehicles: [32, 40], tangle: 0.9, diagonal: 0.35, hidden: 0.45, obstacles: [2, 3], locks: 1.8, fog: 0.35 },
+  { id: 'super-facil', name: 'Súper fácil', stars: 1, fire: false, colors: 4, slots: 7, vehicles: [10, 14], tangle: 0.15, diagonal: 0, hidden: 0, obstacles: [0, 0], locks: 0, fog: 0, emergency: 0, emergencySlack: 8 },
+  { id: 'facil', name: 'Fácil', stars: 2, fire: false, colors: 5, slots: 7, vehicles: [14, 20], tangle: 0.3, diagonal: 0, hidden: 0, obstacles: [0, 1], locks: 0, fog: 0, emergency: 0, emergencySlack: 8 },
+  { id: 'medio', name: 'Medio', stars: 3, fire: false, colors: 6, slots: 6, vehicles: [20, 28], tangle: 0.45, diagonal: 0, hidden: 0, obstacles: [0, 1], locks: 0.4, fog: 0, emergency: 0.2, emergencySlack: 7 },
+  { id: 'avanzado', name: 'Avanzado', stars: 4, fire: false, colors: 8, slots: 6, vehicles: [26, 34], tangle: 0.6, diagonal: 0.15, hidden: 0.15, obstacles: [1, 2], locks: 0.8, fog: 0.15, emergency: 0.3, emergencySlack: 6 },
+  { id: 'dificil', name: 'Difícil', stars: 5, fire: false, colors: 10, slots: 5, vehicles: [28, 36], tangle: 0.75, diagonal: 0.25, hidden: 0.3, obstacles: [1, 2], locks: 1.3, fog: 0.25, emergency: 0.35, emergencySlack: 5 },
+  { id: 'goat', name: 'GOAT', stars: 5, fire: true, colors: 12, slots: 5, vehicles: [32, 40], tangle: 0.9, diagonal: 0.35, hidden: 0.45, obstacles: [2, 3], locks: 1.8, fog: 0.35, emergency: 0.4, emergencySlack: 4 },
 ];
 
 /** Ambientes disponibles; cada nivel toca uno al azar (siempre de noche). */
@@ -118,6 +146,9 @@ export const POWERS = {
   revelar: { name: 'Revelar', description: 'Muestra el color de los coches ocultos y quita la niebla.' },
 } as const;
 export type PowerId = keyof typeof POWERS;
+
+/** Nivel desde el que aparece cada poder: al principio solo uno, luego llegan los demás. */
+export const POWER_UNLOCK: Record<PowerId, number> = { hueco: 1, grua: 4, ordenar: 6, rellenar: 9, iman: 12, revelar: 15 };
 export const STARTING_POWERS = 10;
 
 /** Imán: cuánto dura y hasta dónde llega en la fila. */

@@ -1,4 +1,4 @@
-import { VEHICLES } from '../config';
+import { FOG_VISIBLE, QUEUE_VISIBLE, VEHICLES, isEmergency } from '../config';
 import { exitBlocker, Occupancy } from './grid';
 import type { ColorId } from '../config';
 import type { Vehicle } from './types';
@@ -30,6 +30,8 @@ export function createState(level: Level): GameState {
     queue: [...level.queue],
     arrivals: 0,
     status: 'playing',
+    fog: level.fog,
+    moves: 0,
   };
   return { ...state, status: computeStatus(state) };
 }
@@ -73,6 +75,7 @@ export function park(state: GameState, vehicleId: string): { state: GameState; o
     lot: state.lot.filter((v) => v.id !== vehicleId),
     slots,
     arrivals: state.arrivals + 1,
+    moves: state.moves + 1,
   };
   return { state: next, outcome: { type: 'moved', vehicleId, slot, boarded: 0, departed: [] } };
 }
@@ -85,8 +88,13 @@ export function park(state: GameState, vehicleId: string): { state: GameState; o
 export function boardOne(state: GameState, reach = 1): { state: GameState; slot: number; index: number; departed: string | null } | null {
   let index = -1;
   let slot = -1;
-  for (let i = 0; i < Math.min(reach, state.queue.length); i++) {
-    slot = firstMatch(state.slots, state.queue[i]);
+  // Médicos y bomberos suben desde cualquier puesto que se vea.
+  const seen = state.fog && !state.revealed ? FOG_VISIBLE : QUEUE_VISIBLE;
+  const urgent = state.slots.some((p) => p && isEmergency(p.vehicle.kind));
+  for (let i = 0; i < Math.min(Math.max(reach, urgent ? seen : 0), state.queue.length); i++) {
+    const color = state.queue[i];
+    if (i >= reach && color !== 'medico' && color !== 'bombero') continue;
+    slot = firstMatch(state.slots, color);
     if (slot !== -1) {
       index = i;
       break;
@@ -137,6 +145,7 @@ export function computeStatus(state: GameState): Status {
   const slotsEmpty = state.slots.every((p) => p === null);
   if (state.lot.length === 0 && state.queue.length === 0 && slotsEmpty) return 'won';
 
+  if (overdue(state)) return 'lost';
   const frontCanBoard = state.queue.length > 0 && firstMatch(state.slots, state.queue[0]) !== -1;
   if (frontCanBoard) return 'playing';
 
@@ -144,6 +153,23 @@ export function computeStatus(state: GameState): Status {
   if (!hasFreeSlot) return 'lost';
 
   return movableVehicles(state).length > 0 ? 'playing' : 'lost';
+}
+
+/** ¿Hay una emergencia que no salió a tiempo del aparcamiento? */
+export function overdue(state: GameState): boolean {
+  return state.lot.some((v) => v.deadline !== undefined && state.moves >= v.deadline);
+}
+
+/** Jugadas que le quedan a cada emergencia del aparcamiento. */
+export function movesLeft(state: GameState, v: { deadline?: number }): number | null {
+  return v.deadline === undefined ? null : Math.max(0, v.deadline - state.moves);
+}
+
+/** Más jugadas para las emergencias (ayuda gratis al quedarse sin plazo). */
+export function extendDeadlines(state: GameState, extra: number): GameState {
+  const lot = state.lot.map((v) => (v.deadline === undefined ? v : { ...v, deadline: Math.max(v.deadline, state.moves) + extra }));
+  const next = { ...state, lot };
+  return { ...next, status: computeStatus(next) };
 }
 
 /** Vehículos que ahora mismo pueden salir (útil para pistas y para el solucionador). */

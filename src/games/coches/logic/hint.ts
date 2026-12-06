@@ -34,6 +34,13 @@ export function hint(state: GameState, plan?: readonly string[]): string | null 
     covered.set(p.vehicle.color, (covered.get(p.vehicle.color) ?? 0) + free);
   }
 
+  // Una emergencia con poco plazo va primero.
+  for (const v of state.lot) {
+    if (v.deadline === undefined) continue;
+    const chain = unblockChain(occ, state.lot, byId, v);
+    if (chain && v.deadline - state.moves <= chain.steps + 3) return chain.id;
+  }
+
   const needed = neededColors(state, new Map(covered));
   if (nextInPlan) {
     const color = state.lot.find((v) => v.id === nextInPlan)!.color;
