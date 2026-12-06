@@ -1,8 +1,9 @@
-import { COLORS, VEHICLES } from '../config';
+import { COLORS, FOG_VISIBLE, VEHICLES } from '../config';
 import { cellsOf, exitBlocker, freeSteps, Occupancy } from '../logic/grid';
 import type { GeneratedLevel } from '../logic/generator';
-import { DIRS, type GameState, type Vehicle } from '../logic/types';
-import { ART_SIZE, drawPerson, drawVehicle } from './art';
+import { DIRS, type GameState, type Obstacle, type Vehicle } from '../logic/types';
+import { ART_SIZE, drawPerson, drawVehicle, MYSTERY } from './art';
+import { drawObstacle } from './obstacles';
 import { drawEnvironment } from './environments';
 import { LAYOUT, setSceneHeight } from './layout';
 import { heading, pathLength, smoothPath, spaced, unwrap, type Pt } from './route';
@@ -22,7 +23,12 @@ interface VehicleEl {
   g: SVGGElement;
   art: SVGGElement;
   halo: SVGRectElement;
+  /** Candado o llave encima del coche. */
+  tag?: SVGGElement;
 }
+
+/** Colores de cada pareja candado/llave (para saber qué llave abre qué). */
+const PAIR_COLORS = ['#F2CF4A', '#E9EDF3', '#6CC6F0'];
 
 interface QueueSpot {
   x: number;
@@ -51,6 +57,13 @@ export class Scene {
   /** Identificador de cada persona de la fila, alineado con `state.queue`. */
   private queueIds: number[] = [];
   private persons = new Map<number, SVGGElement>();
+  /** Cómo se dibuja cada persona (su color, o gris con niebla). */
+  private personLook = new Map<number, string>();
+  private obstacleEls = new Map<string, SVGGElement>();
+  /** Pareja de cada candado y de cada llave. */
+  private pairOf = new Map<string, number>();
+  private fog = false;
+  private mist = svg('g', { class: 'mist' });
   private spots: QueueSpot[] = [];
   private cell = 20;
   private vscale = 0.5;
@@ -61,7 +74,7 @@ export class Scene {
 
   constructor() {
     this.root = svg('svg', { viewBox: `0 0 ${LAYOUT.width} ${LAYOUT.height}`, class: 'scene', preserveAspectRatio: 'xMidYMid meet' });
-    this.root.append(this.bg, this.baysLayer, this.lotLayer, this.people, this.moving, this.top);
+    this.root.append(this.bg, this.baysLayer, this.lotLayer, this.people, this.mist, this.moving, this.top);
     this.spots = queueSpots();
   }
 
@@ -72,12 +85,20 @@ export class Scene {
     const { level } = gen;
     setSceneHeight(LAYOUT.width * aspect);
     this.root.setAttribute('viewBox', `0 0 ${LAYOUT.width} ${LAYOUT.height}`);
-    for (const layer of [this.bg, this.baysLayer, this.lotLayer, this.people, this.moving, this.top]) layer.replaceChildren();
+    for (const layer of [this.bg, this.baysLayer, this.lotLayer, this.people, this.mist, this.moving, this.top]) layer.replaceChildren();
     this.cancelAll();
     this.vehicles.clear();
     this.persons.clear();
+    this.personLook.clear();
     this.revealed.clear();
+    this.obstacleEls.clear();
+    this.pairOf.clear();
     this.bayCount = 0;
+    this.fog = !!level.fog;
+    level.vehicles.filter((v) => v.lockedBy).forEach((v, i) => {
+      this.pairOf.set(v.id, i);
+      this.pairOf.set(v.lockedBy!, i);
+    });
 
     this.palette = drawEnvironment(this.bg, gen.scenery, gen.night);
     this.cell = Math.min(LOT.w / level.cols, LOT.h / level.rows, LAYOUT.maxCell);
@@ -98,6 +119,9 @@ export class Scene {
       'stroke-dasharray': '5 5',
     }, this.bg);
 
+    for (const o of level.obstacles ?? []) this.drawObstacleAt(o);
+    if (this.fog) this.drawMist();
+
     const tailG = svg('g', { class: 'tail' }, this.top);
     svg('rect', { x: -15, y: -9, width: 30, height: 18, rx: 9, fill: this.palette.label }, tailG);
     const text = svg('text', { y: 3.5, 'text-anchor': 'middle', fill: this.palette.ground }, tailG);
@@ -105,6 +129,21 @@ export class Scene {
     this.tail = { g: tailG, text };
 
     this.sync(state);
+  }
+
+  private drawObstacleAt(o: Obstacle): void {
+    const g = drawObstacle(o.kind, o.w * this.cell, o.h * this.cell);
+    const wrap = svg('g', { transform: `translate(${this.origin.x + o.x * this.cell} ${this.origin.y + o.y * this.cell})` }, this.bg);
+    wrap.appendChild(g);
+    this.obstacleEls.set(o.id, g);
+  }
+
+  /** Niebla sobre la fila, más allá de las primeras personas. */
+  private drawMist(): void {
+    const blobs: [number, number, number, number][] = [
+      [90, 82, 120, 26], [250, 78, 140, 28], [70, 112, 110, 22], [300, 110, 120, 24], [180, 100, 150, 30], [330, 140, 70, 18],
+    ];
+    for (const [cx, cy, rx, ry] of blobs) svg('ellipse', { cx, cy, rx, ry, fill: 'rgba(210,218,230,.13)' }, this.mist);
   }
 
   private layoutBays(count: number): void {
@@ -177,7 +216,58 @@ export class Scene {
     }
     el.v = v;
     this.paint(el);
+    if (!el.tag && this.pairOf.has(v.id)) {
+      el.tag = this.drawTag(v);
+      el.g.appendChild(el.tag);
+    }
     return el;
+  }
+
+  /** Candado (en el coche que espera) o llave (en el que la tiene), del color de su pareja. */
+  private drawTag(v: Vehicle): SVGGElement {
+    const color = PAIR_COLORS[this.pairOf.get(v.id)! % PAIR_COLORS.length];
+    const g = svg('g', { class: v.lockedBy ? 'tag lock-tag' : 'tag key-tag', transform: `rotate(${-ANGLE[v.dir]})` });
+    const inner = svg('g', {}, g);
+    svg('circle', { r: 12.5, fill: 'rgba(20,24,32,.82)', stroke: color, 'stroke-width': 2.2 }, inner);
+    if (v.lockedBy) {
+      svg('path', { d: 'M-4.2 -1.5v-3a4.2 4.2 0 018.4 0v3', fill: 'none', stroke: color, 'stroke-width': 2.2, class: 'shackle' }, inner);
+      svg('rect', { x: -6, y: -2, width: 12, height: 9, rx: 2, fill: color }, inner);
+    } else {
+      svg('circle', { cx: -3.5, cy: 0, r: 3.6, fill: 'none', stroke: color, 'stroke-width': 2.2 }, inner);
+      svg('path', { d: 'M0 0h7.5M5 0v3M7.5 0v2.4', fill: 'none', stroke: color, 'stroke-width': 2.2, 'stroke-linecap': 'round' }, inner);
+    }
+    return g;
+  }
+
+  /** Quita (con una animación) los candados cuya llave ya salió del aparcamiento. */
+  updateLocks(state: GameState, animate = true): void {
+    const inLot = new Set(state.lot.map((v) => v.id));
+    for (const v of state.lot) {
+      const el = this.vehicles.get(v.id);
+      if (!el?.tag || !v.lockedBy || inLot.has(v.lockedBy)) continue;
+      const tag = el.tag;
+      el.tag = undefined;
+      if (!animate) {
+        tag.remove();
+        continue;
+      }
+      const shackle = tag.querySelector('.shackle');
+      shackle?.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-4px)' }], { duration: 250, fill: 'forwards' });
+      tag.firstElementChild!.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(1.3)', opacity: 1, offset: 0.5 }, { transform: 'scale(0.2)', opacity: 0 }], { duration: 650, delay: 200, fill: 'forwards' })
+        .finished.then(() => tag.remove(), () => tag.remove());
+    }
+  }
+
+  /** Coche con candado: se sacude el candado y brilla el coche que tiene la llave. */
+  lockBump(vehicleId: string, keyId: string): void {
+    const el = this.vehicles.get(vehicleId);
+    el?.tag?.firstElementChild?.animate(
+      [{ transform: 'rotate(0)' }, { transform: 'rotate(-18deg)' }, { transform: 'rotate(14deg)' }, { transform: 'rotate(-8deg)' }, { transform: 'rotate(0)' }],
+      { duration: 420 },
+    );
+    const key = this.vehicles.get(keyId);
+    key?.halo.animate([{ opacity: 0 }, { opacity: 0.9 }, { opacity: 0 }], { duration: 600, iterations: 2 });
+    key?.tag?.firstElementChild?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 400, iterations: 2 });
   }
 
   /** Dibuja (o redibuja) el vehículo si cambió su color o si dejó de estar oculto. */
@@ -196,15 +286,22 @@ export class Scene {
     }
   }
 
-  /** Muestra el color de los ocultos que ya no tienen nada delante. */
+  /** Muestra el color de los ocultos que ya no tienen nada delante (o de todos, con Revelar). */
   reveal(state: GameState, animate = true): void {
-    const occ = new Occupancy(state.cols, state.rows, state.lot);
+    const occ = new Occupancy(state.cols, state.rows, state.lot, state.obstacles);
     for (const v of state.lot) {
-      if (!v.hidden || this.revealed.has(v.id) || exitBlocker(occ, v) !== null) continue;
+      if (!v.hidden || this.revealed.has(v.id)) continue;
+      if (!state.revealed && exitBlocker(occ, v) !== null) continue;
       this.revealed.add(v.id);
       const el = this.vehicles.get(v.id);
       if (el) this.paint(el, animate);
     }
+  }
+
+  /** Poder Revelar: se ven todos los ocultos y se va la niebla. */
+  showAll(state: GameState): void {
+    this.reveal(state, true);
+    this.renderQueue(state, false);
   }
 
   /** Poder Ordenar: cada vehículo cambia a su nuevo color con un giro. */
@@ -212,7 +309,7 @@ export class Scene {
     state.lot.forEach((v, i) => {
       const el = this.vehicles.get(v.id);
       if (!el || el.v.color === v.color) return;
-      el.v = v;
+      el.v = { ...v, lockedBy: el.v.lockedBy };
       const delay = i * 25;
       setTimeout(() => this.paint(el, true), delay / this.rate);
     });
@@ -223,6 +320,11 @@ export class Scene {
     this.cancelAll();
     this.layoutBays(state.slots.length);
     const present = new Set<string>();
+    // Al deshacer, lo que se había revelado puede volver a ocultarse.
+    if (!state.revealed) {
+      const occ = new Occupancy(state.cols, state.rows, state.lot, state.obstacles);
+      for (const v of state.lot) if (exitBlocker(occ, v) !== null) this.revealed.delete(v.id);
+    }
     this.reveal(state, false);
     for (const v of state.lot) {
       const el = this.ensureVehicle(v);
@@ -242,9 +344,26 @@ export class Scene {
       el.g.remove();
       this.vehicles.delete(id);
     }
+    // Candados: vuelven si la llave volvió al aparcamiento (deshacer).
+    const inLot = new Set(state.lot.map((v) => v.id));
+    for (const v of state.lot) {
+      const el = this.vehicles.get(v.id)!;
+      el.tag?.remove();
+      el.tag = undefined;
+      if (v.lockedBy && !inLot.has(v.lockedBy)) continue;
+      if (this.pairOf.has(v.id)) {
+        el.tag = this.drawTag(v);
+        el.g.appendChild(el.tag);
+      }
+    }
+    for (const el of this.vehicles.values()) if (!inLot.has(el.v.id) && el.v.lockedBy) {
+      el.tag?.remove();
+      el.tag = undefined;
+    }
     this.updateBadges(state);
     for (const g of this.persons.values()) g.remove();
     this.persons.clear();
+    this.personLook.clear();
     this.queueIds = state.queue.map((_, i) => i);
     this.renderQueue(state, true);
   }
@@ -396,16 +515,16 @@ export class Scene {
   }
 
   /**
-   * Sube la primera persona de la fila al vehículo del hueco `slot`.
-   * `state` es el estado después de subir.
+   * Sube al vehículo del hueco `slot` la persona del puesto `index` de la
+   * fila (la primera, salvo con el Imán). `state` es el estado después de subir.
    */
-  boardOne(state: GameState, slot: number, departedId: string | null): number {
-    const id = this.queueIds.shift() ?? -1;
+  boardOne(state: GameState, slot: number, departedId: string | null, index = 0): number {
+    const id = this.queueIds.splice(index, 1)[0] ?? -1;
     const person = this.persons.get(id);
-    const walk = 380;
+    const walk = index > 0 ? 520 : 380;
     if (person) {
       this.persons.delete(id);
-      const from = this.spots[0];
+      const from = this.spots[Math.min(index, this.spots.length - 1)];
       const to = this.bayCenter(slot);
       this.walkTo(person, from, to, walk);
     }
@@ -420,26 +539,36 @@ export class Scene {
   }
 
   /**
-   * Poder VIP: el vehículo se eleva por encima de los demás, vuela a la
-   * parada VIP de la calle, suben los pasajeros de su color y se va.
-   * `state` es el estado justo después de que el VIP se lleva a su gente.
+   * Poder Grúa: baja el gancho, levanta el vehículo por encima de los demás,
+   * lo deja en la parada de la calle, suben los pasajeros de su color y se va.
+   * `state` es el estado justo después de que se lleva a su gente.
    */
-  async vipRide(v: Vehicle, taken: number[], state: GameState): Promise<void> {
+  async craneRide(v: Vehicle, taken: number[], state: GameState): Promise<void> {
     const el = this.ensureVehicle(v);
     this.revealed.add(v.id);
     this.paint(el, true);
+    el.tag?.remove();
+    el.tag = undefined;
     this.moving.appendChild(el.g);
     const start = this.lotPose(v);
     const stop = { x: 356, y: BAY.cy + 4, angle: 90, sx: BAY.scale, sy: BAY.scale };
     const lift = this.vscale * 1.7;
     const end = stop.angle + Math.round((start.angle - stop.angle) / 360) * 360;
+    // El gancho baja desde arriba hasta el coche.
+    const hook = this.drawHook();
+    const above = { x: start.x, y: -40, angle: 0 };
+    await this.animate(hook, [above, { x: start.x, y: start.y, angle: 0 }], 520, { easing: 'ease-out' });
     el.halo.animate([{ opacity: 0 }, { opacity: 0.9 }, { opacity: 0 }], { duration: 1100 });
-    await this.animate(el.g, [
+    const path = [
       { ...start },
       { x: start.x, y: start.y - 30, angle: start.angle, sx: lift, sy: lift, offset: 0.3 },
       { x: (start.x + stop.x) / 2, y: (start.y + stop.y) / 2 - 40, angle: (start.angle + end) / 2, sx: lift, sy: lift, offset: 0.65 },
       { ...stop, angle: end },
-    ], 1100, { easing: 'ease-in-out' });
+    ];
+    void this.animate(hook, path.map((f) => ({ ...f, angle: 0, sx: 1, sy: 1 })), 1100, { easing: 'ease-in-out' });
+    await this.animate(el.g, path, 1100, { easing: 'ease-in-out' });
+    // Suelta el coche y el gancho sube.
+    void this.animate(hook, [{ x: stop.x, y: stop.y, angle: 0 }, { x: stop.x, y: -60, angle: 0 }], 500, { easing: 'ease-in' }).then(() => hook.remove());
     // Suben los de su color: cada uno camina desde su sitio en la fila.
     const shown = Math.min(this.spots.length, this.queueIds.length);
     const ids = new Set(taken.map((i) => this.queueIds[i]));
@@ -460,6 +589,43 @@ export class Scene {
     await new Promise<void>((r) => setTimeout(r, 300 / this.rate));
   }
 
+  /** Gancho de la grúa con su cable (el punto 0,0 es donde engancha). */
+  private drawHook(): SVGGElement {
+    const g = svg('g', { class: 'hook' }, this.top);
+    svg('line', { x1: 0, y1: -900, x2: 0, y2: -14, stroke: '#C9CED8', 'stroke-width': 2 }, g);
+    svg('rect', { x: -6, y: -22, width: 12, height: 9, rx: 2, fill: '#F2CF4A' }, g);
+    svg('path', { d: 'M0 -13v7a5 5 0 105-5', fill: 'none', stroke: '#E9EDF3', 'stroke-width': 3, 'stroke-linecap': 'round' }, g);
+    return g;
+  }
+
+  /**
+   * Poder Rellenar: las personas que faltan caminan desde la fila hasta los
+   * coches de los huecos, y estos se van llenos. `state` = después de llenarse.
+   */
+  async fillRide(taken: { index: number; slot: number }[], before: GameState, state: GameState): Promise<void> {
+    const shown = Math.min(this.spots.length, this.queueIds.length);
+    const ids = new Set(taken.map((t) => this.queueIds[t.index]));
+    let last = 0;
+    taken.forEach(({ index, slot }, k) => {
+      const id = this.queueIds[index];
+      const person = this.persons.get(id);
+      if (!person || index >= shown) return;
+      this.persons.delete(id);
+      last = Math.min(k * 45, 1400);
+      this.walkTo(person, this.spots[index], this.bayCenter(slot), 560, last);
+    });
+    this.queueIds = this.queueIds.filter((id) => !ids.has(id));
+    this.renderQueue(state, false);
+    await new Promise<void>((r) => setTimeout(r, (last + 560) / this.rate));
+    before.slots.forEach((p, i) => {
+      if (!p) return;
+      this.setBadge(i, `${VEHICLES[p.vehicle.kind].capacity}/${VEHICLES[p.vehicle.kind].capacity}`);
+      this.depart(p.vehicle.id, i, 150 + i * 90);
+    });
+    await new Promise<void>((r) => setTimeout(r, 500 / this.rate));
+    this.updateBadges(state);
+  }
+
   /** Una persona camina hasta un vehículo y sube (se achica y desaparece). */
   private walkTo(person: SVGGElement, from: QueueSpot, to: Pt, ms: number, delay = 0): void {
     const ps = LAYOUT.personScale;
@@ -475,15 +641,17 @@ export class Scene {
     const shown = Math.min(this.spots.length, state.queue.length);
     const ps = LAYOUT.personScale;
     const visible = new Set(this.queueIds.slice(0, shown));
+    const fog = this.fog && !state.revealed;
+    this.mist.style.display = fog ? '' : 'none';
     for (let i = 0; i < shown; i++) {
       const id = this.queueIds[i];
       const spot = this.spots[i];
       const pose = { x: spot.x, y: spot.y, angle: spot.angle, sx: ps, sy: ps };
+      const look = fog && i >= FOG_VISIBLE ? MYSTERY : (HEX.get(state.queue[i]) ?? '#999');
       let g = this.persons.get(id);
       if (!g) {
-        const color = state.queue[i];
         g = svg('g', { class: 'person' });
-        g.appendChild(drawPerson(HEX.get(color) ?? '#999'));
+        g.appendChild(drawPerson(look));
         this.people.appendChild(g);
         this.persons.set(id, g);
         place(g, pose, true);
@@ -491,12 +659,21 @@ export class Scene {
         if (!instant) g.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
       } else {
         place(g, pose, instant);
+        if (this.personLook.get(id) !== look) {
+          // Sale de la niebla: se ve su color.
+          const art = drawPerson(look);
+          g.firstElementChild!.replaceWith(art);
+          if (!instant) art.animate([{ opacity: 0.3 }, { opacity: 1 }], { duration: 400 });
+        }
       }
+      this.personLook.set(id, look);
+      g.classList.toggle('fogged', look === MYSTERY);
     }
     for (const [id, g] of this.persons) {
       if (!visible.has(id)) {
         g.remove();
         this.persons.delete(id);
+        this.personLook.delete(id);
       }
     }
     const rest = state.queue.length - shown;
@@ -513,7 +690,7 @@ export class Scene {
     if (!el) return;
     const [dx, dy] = DIRS[v.dir];
     const step = this.cell * Math.hypot(dx, dy);
-    const k = freeSteps(new Occupancy(state.cols, state.rows, state.lot), v);
+    const k = freeSteps(new Occupancy(state.cols, state.rows, state.lot, state.obstacles), v);
     const n = VEHICLES[v.kind].length;
     const half = (ART_SIZE[v.kind].l * this.vscale) / 2;
     const frontGap = half - ((n - 1) / 2) * step;
@@ -533,9 +710,9 @@ export class Scene {
     );
     anim.playbackRate = this.rate;
     this.anims.add(anim);
-    const blocker = blockerId ? this.vehicles.get(blockerId) : undefined;
+    const blocker = blockerId ? (this.vehicles.get(blockerId)?.art ?? this.obstacleEls.get(blockerId)) : undefined;
     if (blocker) {
-      const shake = blocker.art.animate(
+      const shake = blocker.animate(
         [{ transform: 'rotate(0)' }, { transform: 'rotate(-5deg)' }, { transform: 'rotate(4deg)' }, { transform: 'rotate(0)' }],
         { duration: 240, delay: hit },
       );

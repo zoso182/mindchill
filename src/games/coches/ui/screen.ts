@@ -1,5 +1,5 @@
 import type { GameContext } from '../../../core/game';
-import { POWERS, SPECIALS, type PowerId } from '../config';
+import { MAGNET, POWERS, SPECIALS, type PowerId } from '../config';
 import { boardOne, park } from '../logic/engine';
 import { generateLevel, type GeneratedLevel } from '../logic/generator';
 import { hint } from '../logic/hint';
@@ -31,8 +31,12 @@ export class PlayScreen {
   private pending = 0;
   private startedAt = 0;
   private overlay: HTMLElement;
-  /** Esperando que el jugador elija el coche VIP. */
-  private choosingVip = false;
+  /** Esperando que el jugador elija el coche para la grúa. */
+  private choosingCrane = false;
+  /** Imán: segundos que le quedan (0 = apagado). */
+  private magnetLeft = 0;
+  private magnetTimer = 0;
+  private toastTimer = 0;
   /** Dedo apoyado fuera de los coches: acelera mientras siga ahí. */
   private holding = false;
   private holdTimer = 0;
@@ -44,25 +48,29 @@ export class PlayScreen {
   ) {
     this.levelNumber = level ?? frontier();
     root.innerHTML = `
-      <section class="play">
+      <section class="play night">
         <header class="play-top">
           <button class="round-btn" data-action="back" aria-label="Volver">${ICON.back}</button>
-          <div class="pill level-pill"><span class="level-name"></span><span class="level-stars"></span></div>
-          <div class="pill people-pill">${ICON.person}<span class="people-count"></span></div>
+          <div class="level-info">
+            <span class="level-name"></span>
+            <span class="level-sub"><span class="level-stars"></span><span class="people">${ICON.person}<span class="people-count"></span></span></span>
+          </div>
+          <div class="tools">
+            <button class="tool-btn" data-action="undo" aria-label="Deshacer">${ICON.undo}</button>
+            <button class="tool-btn" data-action="hint" aria-label="Pista">${ICON.hint}</button>
+            <button class="tool-btn" data-action="restart" aria-label="Reiniciar">${ICON.restart}</button>
+          </div>
           <button class="round-btn" data-action="settings" aria-label="Ajustes">${ICON.settings}</button>
         </header>
         <div class="stage">
-          <div class="stage-note vip-note" hidden>${ICON.vip}<span>Toca un coche para hacerlo VIP</span></div>
+          <div class="stage-note crane-note" hidden>${ICON.grua}<span>Toca un coche para la grúa</span></div>
+          <div class="stage-note magnet-note" hidden>${ICON.iman}<span class="magnet-left"></span></div>
           <div class="stage-note fast-note" hidden>${ICON.fast}<span>×${FAST}</span></div>
+          <div class="stage-note toast" hidden></div>
         </div>
-        <div class="powers">
-          ${POWER_IDS.map((id) => `<button class="power-btn" data-action="power" data-power="${id}" aria-label="${POWERS[id].name}">${ICON[id]}<span class="power-name">${POWERS[id].short}</span><b class="power-count"></b></button>`).join('')}
+        <div class="powers" role="toolbar" aria-label="Poderes">
+          ${POWER_IDS.map((id) => `<button class="power-btn power-${id}" data-action="power" data-power="${id}" aria-label="${POWERS[id].name}">${ICON[id]}<b class="power-count"></b></button>`).join('')}
         </div>
-        <footer class="play-bottom">
-          <button class="tool-btn" data-action="undo">${ICON.undo}<span>Deshacer</span></button>
-          <button class="tool-btn" data-action="hint">${ICON.hint}<span>Pista</span></button>
-          <button class="tool-btn" data-action="restart">${ICON.restart}<span>Reiniciar</span></button>
-        </footer>
         <div class="overlay" hidden></div>
       </section>`;
     this.el = root.querySelector('.play')!;
@@ -87,6 +95,8 @@ export class PlayScreen {
     svg.removeEventListener('pointerleave', this.endHold);
     svg.removeEventListener('contextmenu', this.prevent);
     clearTimeout(this.holdTimer);
+    clearTimeout(this.toastTimer);
+    clearInterval(this.magnetTimer);
     this.feedback.destroy();
   }
 
@@ -96,8 +106,8 @@ export class PlayScreen {
     this.gen = generateLevel(this.levelNumber);
     this.session = new Session(this.gen.level);
     this.startedAt = 0;
-    this.setVipMode(false);
-    this.el.classList.toggle('night', this.gen.night);
+    this.setCraneMode(false);
+    this.stopMagnet();
     const stage = this.el.querySelector('.stage')!.getBoundingClientRect();
     this.scene.load(this.gen, this.session.state, stage.width ? stage.height / Math.min(stage.width, 520) : 1.7);
     this.updateHud(this.session.state);
@@ -117,16 +127,44 @@ export class PlayScreen {
     for (const id of POWER_IDS) {
       const btn = this.el.querySelector<HTMLButtonElement>(`[data-power="${id}"]`)!;
       btn.querySelector('.power-count')!.textContent = String(this.inventory[id]);
-      const full = id === 'hueco' && this.session.state.slots.length >= MAX_SLOTS;
-      btn.disabled = this.inventory[id] <= 0 || full || this.session.state.lot.length === 0;
+      btn.disabled = this.inventory[id] <= 0 || !this.powerUseful(id);
     }
+  }
+
+  /** ¿Tiene sentido usar este poder ahora? */
+  private powerUseful(id: PowerId): boolean {
+    const st = this.session.state;
+    if (st.status !== 'playing') return false;
+    const parked = st.slots.some((p) => p);
+    switch (id) {
+      case 'hueco':
+        return st.slots.length < MAX_SLOTS && st.lot.length > 0;
+      case 'grua':
+        return st.lot.length > 0;
+      case 'ordenar':
+        return st.lot.length > 1;
+      case 'rellenar':
+        return parked;
+      case 'iman':
+        return this.magnetLeft === 0 && (parked || st.lot.length > 0);
+      case 'revelar':
+        return !st.revealed && (st.lot.some((v) => v.hidden) || !!this.gen.level.fog);
+    }
+  }
+
+  private toast(text: string): void {
+    const el = this.el.querySelector<HTMLElement>('.toast')!;
+    el.textContent = text;
+    el.hidden = false;
+    clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => (el.hidden = true), 1600);
   }
 
   // ——— Entrada ———
 
   private onPointerDown = (e: PointerEvent) => {
     this.feedback.unlock();
-    if (!this.overlay.hidden || this.choosingVip) return;
+    if (!this.overlay.hidden || this.choosingCrane) return;
     // Mantener el dedo fuera de los coches acelera las animaciones.
     if (this.scene.vehicleAt(e.clientX, e.clientY, this.session.state)) return;
     clearTimeout(this.holdTimer);
@@ -156,18 +194,24 @@ export class PlayScreen {
     this.feedback.unlock();
     const id = this.scene.vehicleAt(e.clientX, e.clientY, this.session.state);
     if (!id) return;
-    if (this.choosingVip) {
-      this.useVip(id);
+    if (this.choosingCrane) {
+      this.useCrane(id);
       return;
     }
     const before = this.session.state;
-    const outcome = this.session.tap(id);
+    const reach = this.reach;
+    const outcome = this.session.tap(id, reach);
     if (outcome.type === 'ignored') return;
     this.feedback.haptic(outcome.type === 'moved' ? 8 : 20);
     if (outcome.type === 'moved' && !this.startedAt) this.startedAt = Date.now();
     this.el.querySelector<HTMLButtonElement>('[data-action="undo"]')!.disabled = !this.session.canUndo;
-    this.enqueue(() => this.animate(before, outcome));
+    this.enqueue(() => this.animate(before, outcome, reach));
   };
+
+  /** Hasta qué puesto de la fila se puede subir ahora (más de 1 con el Imán). */
+  private get reach(): number {
+    return this.magnetLeft > 0 ? MAGNET.reach : 1;
+  }
 
   private onClick = (e: Event) => {
     const target = (e.target as HTMLElement).closest<HTMLElement>('[data-action]');
@@ -194,8 +238,9 @@ export class PlayScreen {
       },
       'add-slot': () => {
         this.closeOverlay();
-        void this.usePower('hueco');
+        void this.freeSlot();
       },
+      pick: () => this.pickReward(target.dataset.power as PowerId),
       retry: () => {
         this.closeOverlay();
         void this.restart();
@@ -211,10 +256,10 @@ export class PlayScreen {
 
   // ——— Poderes ———
 
-  private setVipMode(on: boolean): void {
-    this.choosingVip = on;
-    this.el.querySelector<HTMLElement>('.vip-note')!.hidden = !on;
-    this.el.querySelector('[data-power="vip"]')?.classList.toggle('active', on);
+  private setCraneMode(on: boolean): void {
+    this.choosingCrane = on;
+    this.el.querySelector<HTMLElement>('.crane-note')!.hidden = !on;
+    this.el.querySelector('[data-power="grua"]')?.classList.toggle('active', on);
   }
 
   private spend(id: PowerId, amount = 1): void {
@@ -228,40 +273,100 @@ export class PlayScreen {
   }
 
   private async usePower(id: PowerId): Promise<void> {
-    if (this.inventory[id] <= 0 || this.session.state.lot.length === 0) return;
-    if (id === 'vip') {
-      this.setVipMode(!this.choosingVip);
+    if (this.inventory[id] <= 0 || !this.powerUseful(id)) return;
+    if (id === 'grua') {
+      this.setCraneMode(!this.choosingCrane);
       return;
     }
-    this.setVipMode(false);
+    this.setCraneMode(false);
     await this.settle();
-    if (id === 'hueco') {
-      if (this.session.state.slots.length >= MAX_SLOTS) return;
-      this.spend('hueco');
-      this.session.addSlot();
-      this.scene.sync(this.session.state);
-    } else {
-      this.spend('ordenar');
-      this.session.sortColors();
-      this.scene.recolor(this.session.state);
-      this.feedback.depart();
+    if (!this.powerUseful(id)) return;
+    this.spend(id);
+    this.toast(POWERS[id].name);
+    if (!this.startedAt) this.startedAt = Date.now();
+    const before = this.session.state;
+    switch (id) {
+      case 'hueco':
+        this.session.addSlot();
+        this.scene.sync(this.session.state);
+        break;
+      case 'ordenar':
+        this.session.sortColors();
+        this.scene.recolor(this.session.state);
+        this.feedback.depart();
+        break;
+      case 'revelar':
+        this.session.reveal();
+        this.scene.showAll(this.session.state);
+        this.feedback.win();
+        break;
+      case 'rellenar': {
+        const { afterFill, taken } = this.session.fill();
+        this.feedback.win();
+        this.enqueue(async () => {
+          await this.scene.fillRide(taken, before, afterFill);
+          await this.boardAll(afterFill);
+        });
+        break;
+      }
+      case 'iman':
+        this.startMagnet();
+        this.session.magnet(MAGNET.reach);
+        this.enqueue(() => this.boardAll(before, MAGNET.reach));
+        break;
     }
     this.updateHud(this.session.state);
   }
 
-  private useVip(vehicleId: string): void {
+  /** Hueco extra gratis al quedarse sin salida (no gasta poderes). */
+  private async freeSlot(): Promise<void> {
+    await this.settle();
+    if (this.session.state.slots.length >= MAX_SLOTS) return;
+    this.session.addSlot(true);
+    this.scene.sync(this.session.state);
+    this.updateHud(this.session.state);
+  }
+
+  private startMagnet(): void {
+    this.magnetLeft = MAGNET.seconds;
+    let last = Date.now();
+    const note = this.el.querySelector<HTMLElement>('.magnet-note')!;
+    const label = note.querySelector('.magnet-left')!;
+    note.hidden = false;
+    label.textContent = `Imán · ${this.magnetLeft} s`;
+    clearInterval(this.magnetTimer);
+    this.magnetTimer = window.setInterval(() => {
+      const now = Date.now();
+      // Con una ventana abierta (ajustes…) el imán espera.
+      if (this.overlay.hidden) this.magnetLeft = Math.max(0, this.magnetLeft - (now - last) / 1000);
+      last = now;
+      label.textContent = `Imán · ${Math.ceil(this.magnetLeft)} s`;
+      if (this.magnetLeft <= 0) this.stopMagnet();
+    }, 200);
+  }
+
+  private stopMagnet(): void {
+    clearInterval(this.magnetTimer);
+    this.magnetLeft = 0;
+    this.el.querySelector<HTMLElement>('.magnet-note')!.hidden = true;
+    if (this.session) this.updatePowers();
+  }
+
+  private useCrane(vehicleId: string): void {
     const vehicle = this.session.state.lot.find((v) => v.id === vehicleId);
-    const result = this.session.vip(vehicleId);
-    this.setVipMode(false);
+    const result = this.session.crane(vehicleId);
+    this.setCraneMode(false);
     if (!vehicle || !result) return;
     this.feedback.haptic(12);
-    this.spend('vip');
+    this.spend('grua');
     if (!this.startedAt) this.startedAt = Date.now();
+    const reach = this.reach;
     this.enqueue(async () => {
       this.feedback.win();
-      await this.scene.vipRide(vehicle, result.taken, result.afterVip);
-      this.scene.reveal(result.afterVip);
-      await this.boardAll(result.afterVip);
+      await this.scene.craneRide(vehicle, result.taken, result.afterCrane);
+      this.scene.reveal(result.afterCrane);
+      this.scene.updateLocks(result.afterCrane);
+      await this.boardAll(result.afterCrane, reach);
     });
   }
 
@@ -290,7 +395,13 @@ export class PlayScreen {
     return new Promise((r) => setTimeout(r, ms / this.scene.speed));
   }
 
-  private async animate(before: GameState, outcome: TapOutcome): Promise<void> {
+  private async animate(before: GameState, outcome: TapOutcome, reach: number): Promise<void> {
+    if (outcome.type === 'locked') {
+      this.feedback.blocked();
+      this.scene.lockBump(outcome.vehicleId, outcome.keyId);
+      await this.pause(300);
+      return;
+    }
     if (outcome.type === 'blocked' || outcome.type === 'no-slot') {
       const v = before.lot.find((x) => x.id === outcome.vehicleId);
       if (!v) return;
@@ -305,16 +416,17 @@ export class PlayScreen {
     const state = park(before, vehicle.id).state;
     this.scene.updateBadges(state);
     this.scene.reveal(state);
+    this.scene.updateLocks(state);
     await this.pause(120);
-    await this.boardAll(state);
+    await this.boardAll(state, reach);
   }
 
   /** Suben pasajeros uno a uno mientras se pueda. */
-  private async boardAll(start: GameState): Promise<void> {
+  private async boardAll(start: GameState, reach = 1): Promise<void> {
     let state = start;
-    for (let step = boardOne(state); step; step = boardOne(state)) {
+    for (let step = boardOne(state, reach); step; step = boardOne(state, reach)) {
       state = step.state;
-      this.scene.boardOne(state, step.slot, step.departed);
+      this.scene.boardOne(state, step.slot, step.departed, step.index);
       this.el.querySelector('.people-count')!.textContent = String(state.queue.length);
       this.feedback.board();
       if (step.departed) {
@@ -338,6 +450,7 @@ export class PlayScreen {
     const undone = this.session.undo();
     if (!undone) return;
     this.refund([undone.power]);
+    if (undone.power === 'iman') this.stopMagnet();
     this.scene.sync(this.session.state);
     this.updateHud(this.session.state);
   }
@@ -345,6 +458,7 @@ export class PlayScreen {
   private async restart(): Promise<void> {
     await this.settle();
     this.refund(this.session.restart());
+    this.stopMagnet();
     this.scene.sync(this.session.state);
     this.startedAt = 0;
     this.updateHud(this.session.state);
@@ -379,16 +493,20 @@ export class PlayScreen {
 
   private showStart(): void {
     const d = this.gen.difficulty;
-    const place = `${ENVIRONMENTS[this.gen.scenery].name} · ${this.gen.night ? 'noche' : 'día'}`;
+    const place = ENVIRONMENTS[this.gen.scenery].name;
     const special = this.gen.special ? SPECIALS[this.gen.special] : null;
-    const hidden = this.gen.level.vehicles.some((v) => v.hidden);
+    const { level } = this.gen;
+    const notes: string[] = [];
+    if (level.vehicles.some((v) => v.hidden) && this.gen.special !== 'misterio') notes.push('Algunos coches esconden su color hasta quedar libres.');
+    if (level.vehicles.some((v) => v.lockedBy)) notes.push(`${ICON.lock} Los coches con candado salen cuando se va el de la llave del mismo color.`);
+    if (level.fog && this.gen.special !== 'niebla') notes.push('Hay niebla: solo ves a las primeras personas de la fila.');
     this.openOverlay(`
       <p class="eyebrow">${place}</p>
       <h2>Nivel ${this.levelNumber}</h2>
       ${stars(d.stars, d.fire, 28)}
       <p class="tier">${d.name}</p>
       ${special ? `<div class="special"><b>Nivel especial · ${special.name}</b><span>${special.description}</span></div>` : ''}
-      ${hidden && this.gen.special !== 'misterio' ? '<p class="muted">Algunos coches esconden su color hasta quedar libres.</p>' : ''}
+      ${notes.map((n) => `<p class="muted note">${n}</p>`).join('')}
       <button class="primary" data-action="play">Jugar</button>`);
   }
 
@@ -398,14 +516,13 @@ export class PlayScreen {
     const moves = this.session.moves;
     const old = saveResult(this.levelNumber, secs, moves);
     unlock(this.levelNumber + 1);
-    // Primera vez que se supera: uno más de cada poder.
+    // Primera vez que se supera: uno más de cada poder. Al repetirlo: eliges uno.
     if (!old) this.inventory = rewardAll();
     const isRecord = old && (secs < old.time || moves < old.moves);
+    const record = !old ? '' : isRecord ? '<p class="record">¡Nuevo récord!</p>' : `<p class="muted">Tu récord: ${clock(old.time)} · ${old.moves} jugadas</p>`;
     const note = !old
-      ? `<div class="reward">${POWER_IDS.map((id) => `<span>${ICON[id]}+1</span>`).join('')}</div><p class="muted">Ganaste un poder de cada tipo.</p>`
-      : isRecord
-        ? '<p class="record">¡Nuevo récord!</p>'
-        : `<p class="muted">Tu récord: ${clock(old.time)} · ${old.moves} jugadas</p>`;
+      ? `<div class="reward">${POWER_IDS.map((id) => `<span class="power-${id}">${ICON[id]}+1</span>`).join('')}</div><p class="muted">Ganaste un poder de cada tipo.</p>`
+      : `${record}<p class="muted">Elige un poder de premio:</p><div class="reward pick">${POWER_IDS.map((id) => `<button class="power-${id}" data-action="pick" data-power="${id}" aria-label="${POWERS[id].name}">${ICON[id]}+1</button>`).join('')}</div>`;
     this.openOverlay(`
       <p class="eyebrow">¡Genial!</p>
       <h2>Nivel ${this.levelNumber} completado</h2>
@@ -418,15 +535,25 @@ export class PlayScreen {
       <button class="secondary" data-action="levels">Ver niveles</button>`);
   }
 
+  /** Premio al repetir un nivel: el jugador elige qué poder gana. */
+  private pickReward(id: PowerId): void {
+    const box = this.overlay.querySelector('.reward.pick');
+    if (!box || box.classList.contains('done')) return;
+    this.inventory = addPower(id, 1);
+    box.classList.add('done');
+    box.querySelector(`[data-power="${id}"]`)?.classList.add('chosen');
+    this.feedback.board();
+  }
+
   private showLost(): void {
     this.feedback.lose();
-    const left = this.inventory.hueco;
-    const canAdd = this.session.state.slots.length < MAX_SLOTS && left > 0;
+    const canAdd = this.session.state.slots.length < MAX_SLOTS;
+    const stuck = this.session.state.slots.every((p) => p);
     this.openOverlay(`
       <p class="eyebrow">Sin salida</p>
-      <h2>Se llenaron los huecos</h2>
+      <h2>${stuck ? 'Se llenaron los huecos' : 'No queda ninguna jugada'}</h2>
       <p class="muted">Nadie de la fila puede subir.</p>
-      ${canAdd ? `<button class="primary" data-action="add-slot">${ICON.hueco} Usar hueco extra (te quedan ${left})</button>` : ''}
+      ${canAdd && stuck ? `<button class="primary" data-action="add-slot">${ICON.hueco} Añadir un hueco (gratis)</button>` : ''}
       <div class="row">
         <button class="secondary" data-action="retry-undo">Deshacer</button>
         <button class="secondary" data-action="retry">Reintentar</button>

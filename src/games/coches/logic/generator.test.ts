@@ -88,7 +88,26 @@ describe('generador de niveles', () => {
       if (special === 'diagonal') expect(level.vehicles.every((v) => v.dir.length === 2)).toBe(true);
       if (special === 'grandes') expect(level.vehicles.some((v) => v.kind === 'auto')).toBe(false);
     }
-    expect([...seen].sort()).toEqual(['diagonal', 'grandes', 'lleno', 'misterio']);
+    expect([...seen].sort()).toEqual(['diagonal', 'grandes', 'lleno', 'misterio', 'niebla', 'obras']);
+  });
+
+  it('hay obstáculos, candados y niebla en las dificultades altas', () => {
+    let obstacles = 0;
+    let locks = 0;
+    let fog = 0;
+    for (let n = 6; n <= 200; n++) {
+      const { level } = generateLevel(n);
+      obstacles += level.obstacles?.length ?? 0;
+      locks += level.vehicles.filter((v) => v.lockedBy).length;
+      if (level.fog) fog++;
+    }
+    expect(obstacles).toBeGreaterThan(50);
+    expect(locks).toBeGreaterThan(50);
+    expect(fog).toBeGreaterThan(5);
+  });
+
+  it('siempre es de noche', () => {
+    for (let n = 1; n <= 30; n++) expect(generateLevel(n).night).toBe(true);
   });
 
   it('solo se ocultan vehículos que empiezan bloqueados', () => {
@@ -98,7 +117,7 @@ describe('generador de niveles', () => {
       const start = createState(level);
       for (const v of level.vehicles.filter((v) => v.hidden)) {
         hidden++;
-        expect(tap(start, v.id).outcome.type, `nivel ${n} ${v.id}`).toBe('blocked');
+        expect(['blocked', 'locked'], `nivel ${n} ${v.id}`).toContain(tap(start, v.id).outcome.type);
       }
     }
     expect(hidden).toBeGreaterThan(0);

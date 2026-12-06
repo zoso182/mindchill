@@ -1,4 +1,4 @@
-import type { ColorId, DifficultyId, VehicleKind } from '../config';
+import type { ColorId, DifficultyId, ObstacleKind, VehicleKind } from '../config';
 
 /** Las 8 direcciones a las que puede apuntar un vehículo (y crece hacia abajo). */
 export type Dir = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW';
@@ -27,6 +27,18 @@ export interface Vehicle {
   dir: Dir;
   /** Oculto: no se ve su color hasta que nada lo bloquea. */
   hidden?: boolean;
+  /** Con candado: no sale hasta que el vehículo con este id deja el aparcamiento. */
+  lockedBy?: string;
+}
+
+/** Obstáculo fijo: un rectángulo de celdas que nunca se mueve. */
+export interface Obstacle {
+  id: string;
+  kind: ObstacleKind;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 /** Un nivel completo, listo para jugar. */
@@ -39,6 +51,9 @@ export interface Level {
   /** Colores de la fila de pasajeros; el primero es quien sube primero. */
   queue: ColorId[];
   difficulty?: DifficultyId;
+  obstacles?: Obstacle[];
+  /** Niebla: solo se ven las primeras personas de la fila. */
+  fog?: boolean;
 }
 
 /** Vehículo esperando en un hueco. */
@@ -56,15 +71,19 @@ export interface GameState {
   cols: number;
   rows: number;
   lot: Vehicle[];
+  obstacles: Obstacle[];
   slots: (Parked | null)[];
   queue: ColorId[];
   arrivals: number;
   status: Status;
+  /** Poder Revelar usado: se ven los ocultos y no hay niebla. */
+  revealed?: boolean;
 }
 
 /** Qué pasó al tocar un vehículo (para animaciones y sonidos). */
 export type TapOutcome =
   | { type: 'moved'; vehicleId: string; slot: number; boarded: number; departed: string[] }
   | { type: 'blocked'; vehicleId: string; blockerId: string }
+  | { type: 'locked'; vehicleId: string; keyId: string }
   | { type: 'no-slot'; vehicleId: string }
   | { type: 'ignored' };

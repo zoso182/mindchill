@@ -29,12 +29,13 @@ export function renderLevels(root: HTMLElement, ctx: GameContext): () => void {
     const rec = recs[n];
     const locked = n > top;
     const cls = ['level-tile', `tier-${d.stars}${d.fire ? 'f' : ''}`, locked ? 'locked' : '', n === top ? 'current' : '', rec ? 'done' : ''].join(' ');
-    const label = locked ? `Nivel ${n}, bloqueado` : `Nivel ${n}, ${d.name}${rec ? `, récord ${clock(rec.time)}` : ''}`;
+    const label = locked ? `Nivel ${n}, bloqueado` : `Nivel ${n}, ${d.name}${special ? `, especial: ${SPECIALS[special].name}` : ''}${rec ? `, récord ${clock(rec.time)}` : ''}`;
     return `
       <button class="${cls}" ${locked ? 'disabled' : `data-level="${n}"`} aria-label="${label}">
+        ${special && !locked ? ICON.special : ''}
         <span class="tile-num">${n}</span>
         ${locked ? `<span class="tile-lock">${ICON.lock}</span>` : stars(d.stars, d.fire, 10)}
-        <span class="tile-foot">${rec ? `${ICON.check}${clock(rec.time)}` : special ? `<i class="dot"></i>${SPECIALS[special].name}` : n === top ? 'Jugar' : '&nbsp;'}</span>
+        <span class="tile-foot">${rec ? `${ICON.check}${clock(rec.time)}` : n === top ? 'Jugar' : '&nbsp;'}</span>
       </button>`;
   };
 
@@ -48,7 +49,7 @@ export function renderLevels(root: HTMLElement, ctx: GameContext): () => void {
 
       <button class="continue-card tier-${next.stars}${next.fire ? 'f' : ''}" data-level="${top}">
         <span class="continue-text">
-          <small>${done ? 'Continuar' : 'Empezar'} · ${env} de ${look.night ? 'noche' : 'día'}</small>
+          <small>${done ? 'Continuar' : 'Empezar'} · ${env}</small>
           <strong>Nivel ${top}</strong>
           <span>${stars(next.stars, next.fire, 13)} ${next.name}</span>
         </span>
@@ -56,12 +57,14 @@ export function renderLevels(root: HTMLElement, ctx: GameContext): () => void {
       </button>
 
       <div class="stats">
-        <div><b>${done}</b><span>niveles superados</span></div>
-        ${(Object.keys(POWERS) as PowerId[]).map((id) => `<div class="stat-power">${ICON[id]}<b>${inv[id]}</b><span>${POWERS[id].name}</span></div>`).join('')}
+        <div class="done"><b>${done}</b><span>niveles<br />superados</span></div>
+        <div class="inv" aria-label="Poderes">
+          ${(Object.keys(POWERS) as PowerId[]).map((id) => `<span class="stat-power power-${id}" title="${POWERS[id].name}" aria-label="${POWERS[id].name}: ${inv[id]}">${ICON[id]}${inv[id]}</span>`).join('')}
+        </div>
       </div>
 
       <h2 class="section-title">Todos los niveles</h2>
-      <p class="section-note">Repite cualquiera para batir tu récord.</p>
+      <p class="section-note">Repite cualquiera para batir tu récord. ${ICON.special} = nivel especial.</p>
       <div class="level-grid">
         ${Array.from({ length: top + PREVIEW_LOCKED }, (_, i) => tile(i + 1)).join('')}
       </div>

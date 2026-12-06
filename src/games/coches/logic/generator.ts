@@ -1,8 +1,8 @@
 import { createRng, type Rng } from '../../../core/rng';
-import { COLORS, SCENERIES, VEHICLES, type ColorId, type SceneryId, type SpecialId, type Difficulty, type VehicleKind } from '../config';
+import { COLORS, OBSTACLES, SCENERIES, VEHICLES, type ColorId, type ObstacleKind, type SceneryId, type SpecialId, type Difficulty, type VehicleKind } from '../config';
 import { cellsOf, exitBlocker, Occupancy } from './grid';
 import { difficultyFor, levelSeed, specialFor } from './progression';
-import { DIRS, type Dir, type Level, type Vehicle } from './types';
+import { DIRS, type Dir, type Level, type Obstacle, type Vehicle } from './types';
 
 const STRAIGHT: Dir[] = ['N', 'E', 'S', 'W'];
 const DIAGONAL: Dir[] = ['NE', 'SE', 'SW', 'NW'];
@@ -18,7 +18,7 @@ export interface GeneratedLevel {
   level: Level;
   /** Un orden de salida que resuelve el nivel (para pruebas y pistas). */
   plan: string[];
-  /** Día o noche, al azar. */
+  /** Siempre de noche: relaja más la vista. */
   night: boolean;
   /** Ambiente (calle, muelle, plaza…), al azar. */
   scenery: SceneryId;
@@ -42,32 +42,43 @@ export function generateLevel(number: number): GeneratedLevel {
   const density = special === 'lleno' ? 0.62 : DENSITY;
   const [minV, maxV] = difficulty.vehicles;
   const palette = COLORS.slice(0, difficulty.colors).map((c) => c.id);
+  // Extras (obstáculos, candados, niebla) con su propia semilla.
+  const extras = createRng(levelSeed(number) ^ 0x6a09e667);
+  const [minO, maxO] = rules.obstacles;
+  const obstacleCount = minO + extras.int(maxO - minO + 1);
+  const fog = special === 'niebla' || extras.next() < difficulty.fog;
+  const lockCount = Math.floor(difficulty.locks) + (extras.next() < difficulty.locks % 1 ? 1 : 0);
   // A veces el azar encaja pocos vehículos: se reintenta con otra semilla
   // (siempre las mismas, así el nivel sigue siendo repetible).
   let rng!: Rng;
   let placed: Vehicle[] = [];
   let cols = 0;
   let rows = 0;
+  let obstacles: Obstacle[] = [];
   // En "Aparcamiento lleno" se prueban todos los intentos y se queda el más lleno.
   for (let attempt = 0; attempt < 8 && (special === 'lleno' || placed.length < minV); attempt++) {
     const r = createRng(levelSeed(number) + attempt * 7919);
     const target = Math.round((minV + r.int(maxV - minV + 1)) * (special === 'lleno' ? 1.7 : 1));
-    const cells = Math.ceil((target * (special === 'grandes' ? 2.4 : 2.15)) / density);
+    const kinds = Array.from({ length: obstacleCount }, () => r.pick(Object.keys(OBSTACLES) as ObstacleKind[]));
+    const blockedCells = kinds.reduce((sum, k) => sum + OBSTACLES[k].w * OBSTACLES[k].h, 0);
+    const cells = Math.ceil((target * (special === 'grandes' ? 2.4 : 2.15)) / density) + blockedCells;
     const c = Math.max(5, Math.round(Math.sqrt(cells * LOT_ASPECT)));
     const w = Math.max(6, Math.ceil(cells / c));
-    const result = place(r, rules, c, w, target, palette, special === 'grandes');
+    const obs = placeObstacles(r, kinds, c, w);
+    const result = place(r, rules, c, w, target, palette, special === 'grandes', obs);
     if (result.length <= placed.length) continue;
-    [rng, placed, cols, rows] = [r, result, c, w];
+    [rng, placed, cols, rows, obstacles] = [r, result, c, w, obs];
   }
   const plan = placed.map((v) => v.id).reverse();
   const byId = new Map(placed.map((v) => [v.id, v]));
   const queue = buildQueue(rng, plan.map((id) => byId.get(id)!), windowFor(difficulty));
-  hide(rng, placed, cols, rows, special === 'misterio' ? 1 : difficulty.hidden);
+  hide(rng, placed, cols, rows, obstacles, special === 'misterio' ? 1 : difficulty.hidden);
+  lock(extras, placed, plan, cols, rows, obstacles, lockCount);
 
   return {
     number,
     difficulty,
-    level: { cols, rows, slots: difficulty.slots, vehicles: placed, queue, difficulty: difficulty.id },
+    level: { cols, rows, slots: difficulty.slots, vehicles: placed, queue, difficulty: difficulty.id, obstacles, fog },
     plan,
     special,
     ...levelLook(number),
@@ -77,6 +88,7 @@ export function generateLevel(number: number): GeneratedLevel {
 /** Reglas del generador ajustadas para un nivel especial. */
 function withSpecial(d: Difficulty, special: SpecialId | null): Difficulty {
   if (special === 'diagonal') return { ...d, diagonal: 1 };
+  if (special === 'obras') return { ...d, obstacles: [Math.max(3, d.obstacles[1] + 1), Math.max(4, d.obstacles[1] + 2)] };
   return d;
 }
 
@@ -84,23 +96,70 @@ function withSpecial(d: Difficulty, special: SpecialId | null): Difficulty {
  * Oculta una parte de los vehículos que empiezan bloqueados: no se ve su
  * color hasta que nada los bloquea. (Los que ya pueden salir nunca se ocultan.)
  */
-function hide(rng: Rng, vehicles: Vehicle[], cols: number, rows: number, share: number): void {
+function hide(rng: Rng, vehicles: Vehicle[], cols: number, rows: number, obstacles: Obstacle[], share: number): void {
   if (share <= 0) return;
-  const occ = new Occupancy(cols, rows, vehicles);
+  const occ = new Occupancy(cols, rows, vehicles, obstacles);
   for (const v of vehicles) {
     if (exitBlocker(occ, v) !== null && rng.next() < share) v.hidden = true;
   }
 }
 
-/** Aspecto de un nivel (ambiente, día o noche), sin generarlo entero. Semilla aparte. */
-export function levelLook(number: number): { night: boolean; scenery: SceneryId } {
-  const rng = createRng(levelSeed(number) ^ 0x5bd1e995);
-  return { night: rng.next() < 0.5, scenery: rng.pick(SCENERIES) };
+/**
+ * Candados: algunos vehículos no salen hasta que otro (el de la llave) deja
+ * el aparcamiento. La llave siempre es de un vehículo que en el plan sale
+ * antes, así el nivel sigue teniendo solución. Se prefieren candados en
+ * vehículos que de entrada están libres: ahí es donde sorprenden.
+ */
+function lock(rng: Rng, vehicles: Vehicle[], plan: string[], cols: number, rows: number, obstacles: Obstacle[], count: number): void {
+  if (count <= 0 || plan.length < 6) return;
+  const occ = new Occupancy(cols, rows, vehicles, obstacles);
+  const byId = new Map(vehicles.map((v) => [v.id, v]));
+  const used = new Set<string>();
+  const order = rng.shuffle(plan.slice(3));
+  order.sort((a, b) => Number(exitBlocker(occ, byId.get(a)!) !== null) - Number(exitBlocker(occ, byId.get(b)!) !== null));
+  for (const id of order) {
+    if (count <= 0) break;
+    if (used.has(id)) continue;
+    const at = plan.indexOf(id);
+    // La llave: uno que sale antes, no justo el anterior (que no sea obvio).
+    const keys = plan.slice(Math.max(0, at - 8), Math.max(0, at - 1)).filter((k) => !used.has(k));
+    if (!keys.length) continue;
+    const key = rng.pick(keys);
+    byId.get(id)!.lockedBy = key;
+    used.add(id).add(key);
+    count--;
+  }
 }
 
-function place(rng: Rng, d: Difficulty, cols: number, rows: number, target: number, palette: ColorId[], bigOnly = false): Vehicle[] {
+/** Obstáculos fijos al azar, sin tocarse entre ellos ni los bordes. */
+function placeObstacles(rng: Rng, kinds: ObstacleKind[], cols: number, rows: number): Obstacle[] {
+  const out: Obstacle[] = [];
+  const near = (a: Obstacle, b: Obstacle) => a.x - 1 < b.x + b.w && b.x - 1 < a.x + a.w && a.y - 1 < b.y + b.h && b.y - 1 < a.y + a.h;
+  kinds.forEach((kind, i) => {
+    const { w: w0, h: h0 } = OBSTACLES[kind];
+    const turn = w0 !== h0 && rng.next() < 0.5;
+    const w = turn ? h0 : w0;
+    const h = turn ? w0 : h0;
+    for (let tries = 0; tries < 40; tries++) {
+      const o: Obstacle = { id: `o${i + 1}`, kind, x: 1 + rng.int(Math.max(1, cols - w - 1)), y: 1 + rng.int(Math.max(1, rows - h - 1)), w, h };
+      if (o.x + w > cols || o.y + h > rows || out.some((p) => near(o, p))) continue;
+      out.push(o);
+      return;
+    }
+  });
+  return out;
+}
+
+/** Aspecto de un nivel (ambiente), sin generarlo entero. Semilla aparte. Siempre de noche. */
+export function levelLook(number: number): { night: boolean; scenery: SceneryId } {
+  const rng = createRng(levelSeed(number) ^ 0x5bd1e995);
+  rng.next();
+  return { night: true, scenery: rng.pick(SCENERIES) };
+}
+
+function place(rng: Rng, d: Difficulty, cols: number, rows: number, target: number, palette: ColorId[], bigOnly: boolean, obstacles: Obstacle[]): Vehicle[] {
   const vehicles: Vehicle[] = [];
-  const occ = new Occupancy(cols, rows, []);
+  const occ = new Occupancy(cols, rows, [], obstacles);
   const counts = new Map<ColorId, number>();
   // Cuántos vehículos colocados querrían salir pasando por cada celda.
   const rays = new Uint16Array(cols * rows);
