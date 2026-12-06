@@ -1,5 +1,5 @@
 import type { GameContext } from '../../../core/game';
-import { EXTRA_MOVES, MAGNET, POWER_UNLOCK, POWERS, SPECIALS, VEHICLES, type PowerId } from '../config';
+import { EXTRA_MOVES, MAGNET, POWER_UNLOCK, POWERS, SPECIALS, type PowerId } from '../config';
 import { boardOne, overdue, park } from '../logic/engine';
 import { generateLevel, type GeneratedLevel } from '../logic/generator';
 import { hint } from '../logic/hint';
@@ -244,8 +244,7 @@ export class PlayScreen {
     this.scene.reveal(parked);
     this.scene.updateLocks(parked);
     this.feedback.move();
-    const cap = VEHICLES[vehicle.kind].capacity;
-    const drive = this.scene.driveToBay(vehicle, outcome.slot, before.slots.length, before, bayFree).then(() => this.scene.badge(outcome.slot, `0/${cap}`));
+    const drive = this.scene.driveToBay(vehicle, outcome.slot, before.slots.length, before, bayFree);
     this.track(drive);
     this.enqueue(async () => {
       await drive;
@@ -337,6 +336,7 @@ export class PlayScreen {
     await this.settle();
     if (!this.powerUseful(id)) return;
     this.spend(id);
+    this.feedback.power();
     this.toast(POWERS[id].name);
     if (!this.startedAt) this.startedAt = Date.now();
     const before = this.session.state;
@@ -526,10 +526,11 @@ export class PlayScreen {
   private async boardAll(start: GameState, reach = 1): Promise<void> {
     let state = start;
     for (let step = boardOne(state, reach); step; step = boardOne(state, reach)) {
+      const seat = (state.slots[step.slot]?.filled ?? 0) + 1;
       state = step.state;
       this.scene.boardOne(state, step.slot, step.departed, step.index);
       this.el.querySelector('.people-count')!.textContent = String(state.queue.length);
-      this.feedback.board();
+      this.feedback.board(seat);
       if (step.departed) {
         setTimeout(() => this.feedback.depart(), 380 / this.scene.speed);
         await this.pause(160);
@@ -550,6 +551,7 @@ export class PlayScreen {
     await this.settle();
     const undone = this.session.undo();
     if (!undone) return;
+    this.feedback.undo();
     this.refund([undone.power]);
     if (undone.power === 'iman') this.stopMagnet();
     this.scene.sync(this.session.state);

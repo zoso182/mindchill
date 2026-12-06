@@ -13,7 +13,7 @@ export type VehicleKind = 'auto' | 'van' | 'bus' | 'ambulancia' | 'bomberos';
 export const VEHICLES: Record<VehicleKind, { name: string; capacity: number; length: number }> = {
   auto: { name: 'Auto descapotable', capacity: 4, length: 2 },
   van: { name: 'Van', capacity: 8, length: 2 },
-  bus: { name: 'Bus', capacity: 16, length: 3 },
+  bus: { name: 'Bus', capacity: 12, length: 3 },
   ambulancia: { name: 'Ambulancia', capacity: 4, length: 2 },
   bomberos: { name: 'Camión de bomberos', capacity: 8, length: 3 },
 };
@@ -127,6 +127,9 @@ export const OBSTACLES = {
   obras: { name: 'Obras', w: 1, h: 2 },
   marcha: { name: 'Marcha', w: 2, h: 2 },
   incendio: { name: 'Incendio', w: 2, h: 2 },
+  /** Grandes: solo desde Avanzado (o en "Día de obras"). Pueden desviar a varios a la vez. */
+  'gran-marcha': { name: 'Gran marcha', w: 3, h: 2, big: true },
+  'obra-larga': { name: 'Obra larga', w: 1, h: 3, big: true },
 } as const;
 export type ObstacleKind = keyof typeof OBSTACLES;
 

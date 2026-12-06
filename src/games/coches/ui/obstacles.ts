@@ -14,8 +14,9 @@ export function drawObstacle(kind: ObstacleKind, w: number, h: number, arrow: Di
   const pad = Math.min(w, h) * 0.08;
   // Base: una zona acordonada.
   svg('rect', { x: pad, y: pad, width: w - pad * 2, height: h - pad * 2, rx: 8, fill: 'rgba(255,255,255,.06)', stroke: 'rgba(255,255,255,.22)', 'stroke-width': 1.5, 'stroke-dasharray': '4 4' }, g);
-  if (kind === 'obras') drawWorks(g, w, h);
+  if (kind === 'obras' || kind === 'obra-larga') drawWorks(g, w, h);
   else if (kind === 'marcha') drawMarch(g, w, h);
+  else if (kind === 'gran-marcha') drawBigMarch(g, w, h);
   else drawFire(g, w, h);
   detour(g, w, h, arrow, cell);
   return g;
@@ -55,7 +56,9 @@ function drawWorks(g: SVGGElement, w: number, h: number) {
   svg('rect', { x: bx + 1, y: by + 2, width: bw, height: bh, rx: 2, fill: 'rgba(0,0,0,.3)' }, inner);
   svg('rect', { x: bx, y: by, width: bw, height: bh, rx: 2, fill: `url(#${defsId})` }, inner);
   // Conos a los lados (vistos desde arriba: círculos concéntricos).
-  for (const cx of [long * 0.18, long * 0.5, long * 0.82]) {
+  const cones = Math.max(3, Math.round(long / short) + 1);
+  for (let c = 0; c < cones; c++) {
+    const cx = long * (0.18 + (0.64 * c) / (cones - 1));
     const cy = short * 0.78;
     const r = short * 0.13;
     svg('rect', { x: cx - r * 1.2, y: cy - r * 1.2, width: r * 2.4, height: r * 2.4, rx: 2, fill: '#3A3F48' }, inner);
@@ -71,23 +74,53 @@ function drawWorks(g: SVGGElement, w: number, h: number) {
 /** Marcha: una persona con el puño en alto y un cartel de protesta. */
 function drawMarch(g: SVGGElement, w: number, h: number) {
   const s = Math.min(w, h) / 80;
-  // Persona (de frente, como pictograma) con el puño en alto.
-  const p = svg('g', { transform: `translate(${w * 0.27} ${h * 0.58}) scale(${s})` }, g);
+  protester(g, w * 0.27, h * 0.58, s, '#8E97A6');
+  sign(g, w * 0.66, h * 0.42, s, 6, '¡#$%&!');
+}
+
+/**
+ * Gran marcha (3×2): tres personas, dos con el puño en alto, y dos carteles.
+ * Siempre de pie (sin girar el dibujo), a lo largo del lado largo.
+ */
+function drawBigMarch(g: SVGGElement, w: number, h: number) {
+  const s = Math.min(w, h) / 112;
+  const across = w >= h;
+  const at = (t: number, side: number): [number, number] => (across ? [w * t, h * side] : [w * side, h * t]);
+  const shirts = ['#8E97A6', '#7F8B9C', '#9AA2AE'];
+  [1 / 6, 1 / 2, 5 / 6].forEach((t, i) => {
+    const [x, y] = at(t, across ? 0.68 : 0.3);
+    protester(g, x, y, s, shirts[i], i !== 1);
+  });
+  [[1 / 4, '¡#$%&!', -5], [3 / 4, '¡¡@#!!', 7]].forEach(([t, text, rot]) => {
+    const [x, y] = at(t as number, across ? 0.3 : 0.72);
+    sign(g, x, y, s, rot as number, text as string);
+  });
+}
+
+/** Persona de frente (pictograma); con `fist`, el puño en alto. */
+function protester(g: SVGGElement, x: number, y: number, s: number, shirt: string, fist = true) {
+  const p = svg('g', { transform: `translate(${x} ${y}) scale(${s})` }, g);
   const skin = '#C9B8A6';
-  const shirt = '#8E97A6';
   svg('ellipse', { cx: 2, cy: 25, rx: 13, ry: 4, fill: 'rgba(0,0,0,.25)' }, p);
   svg('rect', { x: -8, y: 0, width: 16, height: 22, rx: 7, fill: shirt }, p);
   svg('circle', { cx: 0, cy: -8, r: 7, fill: skin }, p);
-  svg('path', { d: 'M6 4L13 -12', stroke: shirt, 'stroke-width': 6, 'stroke-linecap': 'round' }, p);
-  svg('circle', { cx: 14, cy: -15, r: 4.6, fill: skin }, p);
+  if (fist) {
+    svg('path', { d: 'M6 4L13 -12', stroke: shirt, 'stroke-width': 6, 'stroke-linecap': 'round' }, p);
+    svg('circle', { cx: 14, cy: -15, r: 4.6, fill: skin }, p);
+  } else {
+    svg('path', { d: 'M6 5L12 16', stroke: shirt, 'stroke-width': 6, 'stroke-linecap': 'round' }, p);
+  }
   svg('path', { d: 'M-6 5L-12 16', stroke: shirt, 'stroke-width': 6, 'stroke-linecap': 'round' }, p);
-  // Cartel en un palo.
-  const c = svg('g', { transform: `translate(${w * 0.66} ${h * 0.42}) rotate(6) scale(${s})` }, g);
+}
+
+/** Cartel de protesta en un palo. */
+function sign(g: SVGGElement, x: number, y: number, s: number, rot: number, text: string) {
+  const c = svg('g', { transform: `translate(${x} ${y}) rotate(${rot}) scale(${s})` }, g);
   svg('rect', { x: -1.5, y: 8, width: 3, height: 26, fill: '#A8774E' }, c);
-  svg('rect', { x: -21, y: -14, width: 44, height: 26, rx: 3, fill: 'rgba(0,0,0,.3)', transform: 'translate(2 2)' }, c);
-  svg('rect', { x: -22, y: -15, width: 44, height: 26, rx: 3, fill: '#F4F1EA' }, c);
+  svg('rect', { x: -23, y: -14, width: 48, height: 26, rx: 3, fill: 'rgba(0,0,0,.3)', transform: 'translate(2 2)' }, c);
+  svg('rect', { x: -24, y: -15, width: 48, height: 26, rx: 3, fill: '#F4F1EA' }, c);
   const t = svg('text', { x: 0, y: 3, 'text-anchor': 'middle', fill: '#E5484D', class: 'protest' }, c);
-  t.textContent = '¡#$%&!';
+  t.textContent = text;
 }
 
 /** Incendio: fuego en un contenedor, con un extintor y cinta de aviso. */

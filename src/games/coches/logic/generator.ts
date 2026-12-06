@@ -49,6 +49,8 @@ export function generateLevel(number: number): GeneratedLevel {
   const fog = special === 'niebla' || extras.next() < difficulty.fog;
   const lockCount = Math.floor(difficulty.locks) + (extras.next() < difficulty.locks % 1 ? 1 : 0);
   const emergency = extras.next() < difficulty.emergency;
+  // Los obstáculos grandes llegan desde Avanzado (o en "Día de obras").
+  const obstaclePool = (Object.keys(OBSTACLES) as ObstacleKind[]).filter((k) => !('big' in OBSTACLES[k]) || difficulty.obstacles[0] >= 1 || special === 'obras');
   // A veces el azar encaja pocos vehículos: se reintenta con otra semilla
   // (siempre las mismas, así el nivel sigue siendo repetible).
   let rng!: Rng;
@@ -60,7 +62,7 @@ export function generateLevel(number: number): GeneratedLevel {
   for (let attempt = 0; attempt < 8 && (special === 'lleno' || placed.length < minV); attempt++) {
     const r = createRng(levelSeed(number) + attempt * 7919);
     const target = Math.round((minV + r.int(maxV - minV + 1)) * (special === 'lleno' ? 1.7 : 1));
-    const kinds = Array.from({ length: obstacleCount }, () => r.pick(Object.keys(OBSTACLES) as ObstacleKind[]));
+    const kinds = Array.from({ length: obstacleCount }, () => r.pick(obstaclePool));
     const blockedCells = kinds.reduce((sum, k) => sum + OBSTACLES[k].w * OBSTACLES[k].h, 0);
     const cells = Math.ceil((target * (special === 'grandes' ? 2.4 : 2.15)) / density) + blockedCells;
     const c = Math.max(5, Math.round(Math.sqrt(cells * LOT_ASPECT)));

@@ -26,9 +26,13 @@ Propuestas visuales: [MindChill · Propuestas visuales](https://claude.ai/artifa
 
 | Tipo | Capacidad | Cómo se distingue |
 |---|---|---|
-| Auto descapotable | 4 | El más corto; asientos a la vista |
-| Van | 8 | Más ancha; barras en el techo |
-| Bus | 16 | El más largo; espejos y ventanas laterales |
+| Auto | 4 (2×2) | El más corto |
+| Van | 8 (2×4) | Más ancha |
+| Bus | 12 (2×6) | El más largo; espejos |
+| Ambulancia | 4 | Blanca, franjas y cruz roja, sirenas roja y azul |
+| Bomberos | 8 | Roja, luces amarillas y escalera atrás |
+
+Todos son **descapotables**: capó con la flecha, parabrisas y el interior abierto con sus asientos. Cada persona que sube se sienta en el siguiente asiento, así que se ve cuánto falta (sin contadores). Los médicos llevan una cruz roja en la cabeza y los bomberos un casco con franja naranja. Las sirenas de las emergencias destellan.
 
 Las capacidades son múltiplos de 4 para que los pasajeros lleguen en bloques que encajen.
 
@@ -100,7 +104,7 @@ Ideas descartadas: congelar (no hay reloj que presione) y cambiar personas de la
 ### 2.7 Más dificultad
 
 - **Coches ocultos:** en Avanzado, Difícil y GOAT, parte de los coches que empiezan bloqueados se ven grises con "?" y muestran su color cuando ya nada los bloquea.
-- **Desvíos:** obstáculos fijos que nunca se mueven y no se cruzan: el coche que llega gira hacia la flecha de su cartel naranja (siempre la misma, venga de donde venga). Tres tipos: *obras* (valla y conos, 1×2), *marcha* (persona con el puño en alto y un cartel "¡#$%&!", 2×2) e *incendio* (contenedor en llamas con extintor, 2×2). Desde Fácil (a veces 1) hasta GOAT (2–3). Todo desvío que aparece sirve: al resolver el nivel, al menos un vehículo choca con él (el generador busca esos sitios y quita los que nadie toca). El cartel es pequeño: manda el obstáculo.
+- **Desvíos:** obstáculos fijos que nunca se mueven y no se cruzan: el coche que llega gira hacia la flecha de su cartel naranja (siempre la misma, venga de donde venga). Tres tipos: *obras* (valla y conos, 1×2), *marcha* (persona con el puño en alto y un cartel "¡#$%&!", 2×2) e *incendio* (contenedor en llamas con extintor, 2×2). Desde Avanzado también hay grandes: *gran marcha* (tres personas y dos carteles, 3×2) y *obra larga* (valla con más conos, 1×3); pueden desviar a varios coches que llegan por distintos lados. Desde Fácil (a veces 1) hasta GOAT (2–3). Todo desvío que aparece sirve: al resolver el nivel, al menos un vehículo choca con él (el generador busca esos sitios y quita los que nadie toca). El cartel es pequeño: manda el obstáculo.
 - **Candados:** un coche con candado no sale hasta que se va el coche que tiene su llave. Candado y llave llevan el mismo color de aro (dorado, blanco o celeste) para saber qué llave abre qué. Al tocarlo, el candado se sacude y brilla el coche de la llave. Desde Medio (a veces) hasta GOAT (1–2).
 - **Emergencias:** desde Medio, de vez en cuando, hay una ambulancia (4 médicos) o un camión de bomberos (8 bomberos). Llevan una cuenta atrás de jugadas: hay que sacarlas del aparcamiento antes de que llegue a 0, o se pierde; entonces se ofrecen 5 movimientos más, gratis. Su gente sube desde cualquier puesto visible de la fila. Médicos de blanco con cruz roja; bomberos de rojo con casco amarillo.
 - **Niebla:** solo se ven las primeras 8 personas de la fila; el resto aparece en gris tras una neblina. A veces en Avanzado, Difícil y GOAT.
@@ -123,7 +127,7 @@ Ideas descartadas: congelar (no hay reloj que presione) y cambiar personas de la
 2. **Inicio de nivel.** Ambiente, número de nivel, estrellas de su dificultad (solo las que tiene; GOAT con fuego), nombre de la dificultad, aviso si es especial o tiene ocultos, candados o niebla, y botón Jugar.
 3. **Juego.**
    - Arriba: el ambiente y la fila de pasajeros.
-   - Debajo: los huecos de espera en diagonal, cada uno con su contador (por ejemplo, 5/8), y el carril de llegada.
+   - Debajo: los huecos de espera en diagonal (los asientos muestran cuánto falta) y el carril de llegada.
    - Después: el aparcamiento, rodeado de carriles. Ocupa todo el alto que sobra en la pantalla.
    - Arriba: volver, nivel con estrellas y personas restantes, y Deshacer, Pista y Reiniciar como iconos en celeste (para no confundirse con los poderes), y ajustes.
    - Abajo: la barra de poderes (solo iconos con su contador).
@@ -223,8 +227,8 @@ src/
 | 4 | Portada, pantalla de niveles y récords, poderes (hueco, VIP, ordenar), coches ocultos, niveles especiales, seis ambientes nuevos, acelerar manteniendo el dedo | ✅ |
 | 5 | Todo oscuro, seis poderes con iconos (grúa, rellenar, imán, revelar), herramientas arriba, obstáculos, candados, niebla, premio a elegir al repetir, hueco gratis al perder | ✅ |
 | 6 | Tocar coches sin esperar, suelos más oscuros en los ambientes nuevos, desvíos, nueva marcha, emergencias (ambulancia y bomberos), poderes que aparecen poco a poco con su recorrido, explicación de novedades | ✅ |
-| 7 | Ajustes de las pruebas con amigas: el coche va a un hueco libre en vez de esperar, desvíos siempre útiles y con cartel más pequeño, pantallas angostas (Android). Luego: sonidos más trabajados (sin música) y ajustar la dificultad jugando | En curso |
-| 8 | Segundo puzzle de la colección | |
+| 7 | Cierre de Coches: el coche va a un hueco libre en vez de esperar, desvíos siempre útiles y con cartel más pequeño, pantallas angostas (Android), descapotables con asientos (bus de 12), médicos y bomberos marcados, sirenas, obstáculos grandes, sonidos nuevos | ✅ |
+| 8 | Segundo puzzle: Tuberías (Pipe Connect), con el diseño de la dinámica primero | Siguiente |
 
 ## 6. Decisiones tomadas
 
@@ -233,4 +237,4 @@ src/
 - **Vehículo bloqueado:** avanza hasta donde choca y vuelve a su sitio, sin castigo.
 - **Huecos llenos:** se ofrece un hueco más gratis (hasta 8), aparte de los poderes.
 - **Poderes:** 10 de cada uno al empezar, +1 de cada uno al superar un nivel por primera vez y +1 a elegir al repetirlo. Nada de presión: también se puede saltar un nivel desde ajustes.
-- **Sonidos y vibración suave:** sí, y se pueden desactivar en ajustes.
+- **Sonidos y vibración suave:** sí, y se pueden desactivar en ajustes. Sin música. Sonidos sintetizados al momento (sin archivos), suaves y con un eco corto: arranque (soplido), choque (un "toc" blando), cada asiento una nota más alta de una escala pentatónica (llenar un coche es una pequeña melodía), salida (dos bocinazos amables), poder (destello), deshacer, ganar y perder.
