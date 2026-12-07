@@ -99,13 +99,17 @@ export class Session {
     return { cell, taps: tapsBetween(p.shape, p.rot, this.level.solution[cell]) };
   }
 
-  /** Giro automático: coloca esa pieza en su giro correcto. Devuelve los cuartos de vuelta que giró (0 si ya estaba bien). */
+  /**
+   * Giro automático: coloca esa pieza en su giro correcto y la deja fija
+   * (con candado), así se sabe que ya está bien. Devuelve los cuartos de
+   * vuelta que giró (0 si ya estaba bien), o -1 si no se puede usar ahí.
+   */
   autoRotate(cell: number): number {
-    if (!this.canTap(cell)) return 0;
+    if (!this.canTap(cell)) return -1;
     const p = this.pipe(cell)!;
     const taps = tapsBetween(p.shape, p.rot, this.level.solution[cell]);
-    if (!taps) return 0;
     p.rot = (p.rot + taps) % 4;
+    p.fixed = true;
     this.flow = computeFlow(this.board);
     return taps;
   }

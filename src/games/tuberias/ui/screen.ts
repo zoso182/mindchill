@@ -23,6 +23,8 @@ const NEWS: Record<string, { icon: string; title: string; text: string }> = {
   ramas: { icon: 'T', title: 'tuberías en T', text: 'Una T reparte el agua por dos lados: así un color puede llegar a dos destinos.' },
   colores: { icon: '●', title: 'varios colores', text: 'Cada color va a su destino. Si dos colores se tocan, el agua se detiene ahí.' },
   puentes: { icon: '⌒', title: 'puentes', text: 'Un puente deja que dos colores se crucen sin mezclarse.' },
+  lados: { icon: '↔', title: 'por los costados', text: 'El agua también puede entrar o salir por los lados del tablero.' },
+  dentro: { icon: '◎', title: 'dentro del tablero', text: 'Algunas fuentes y destinos están en medio del tablero: llega a ellos por el lado de su tubería.' },
 };
 
 /** Pantalla de juego de Tuberías: une las reglas, la escena y los botones. */
@@ -291,15 +293,12 @@ export class PlayScreen {
     if (this.session) this.updatePowers();
   }
 
-  /** Giro automático: la tubería tocada se coloca bien. */
+  /** Giro automático: la tubería tocada se coloca bien y queda fija, con candado. */
   private useGiro(cell: number): void {
     this.setGiroMode(false);
-    if (this.session.isRight(cell)) {
-      this.toast('Esa ya está bien');
-      return;
-    }
     const turns = this.session.autoRotate(cell);
-    if (!turns) return;
+    if (turns < 0) return;
+    if (!turns) this.toast('Esa ya estaba bien');
     this.spend('giro');
     this.feedback.haptic(12);
     this.scene.clearHint();
@@ -395,6 +394,8 @@ export class PlayScreen {
       ['ramas', board.drains.length > board.sources.length],
       ['colores', board.sources.length > 1],
       ['puentes', pipes.includes('puente')],
+      ['lados', [...board.sources, ...board.drains].some((p) => !p.inside && (p.side === 2 || p.side === 8))],
+      ['dentro', board.cells.some((c) => c.kind === 'port')],
     ];
     this.news = features.filter(([key, present]) => present && !seen(`novedad:${key}`)).map(([key]) => key);
     this.openOverlay(`
@@ -448,7 +449,7 @@ export class PlayScreen {
     if (!this.session.moves || this.session.won) return;
     this.openOverlay(`
       <h2>¿Reiniciar el nivel?</h2>
-      <p class="muted">Las tuberías vuelven a como estaban. Las que fijó el Fontanero se quedan bien.</p>
+      <p class="muted">Las tuberías vuelven a como estaban. Las que tienen candado se quedan bien.</p>
       <div class="row">
         <button class="secondary" data-action="close">No, seguir</button>
         <button class="primary" data-action="restart-yes">Reiniciar</button>

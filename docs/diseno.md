@@ -143,9 +143,9 @@ Girar tuberías para llevar el agua de cada fuente a su destino. Relajante: sin 
 
 | Elemento | Qué hace |
 |---|---|
-| Fuente | Echa agua de su color desde arriba del tablero. |
-| Destino | Abajo del tablero; se activa cuando le llega agua de su color. |
-| Recta, curva | Dos salidas: opuestas o en ángulo. |
+| Fuente | Echa agua de su color. Arriba del tablero, en un costado o en una casilla de dentro. |
+| Destino | Abajo, en un costado o dentro del tablero; se activa cuando le llega agua de su color. |
+| Recta, curva | Dos salidas: opuestas o en ángulo. Los extremos de todas las piezas son rectos. |
 | T | Tres salidas: divide el agua. |
 | Cruce | Cuatro salidas como una sola conexión (un solo color). |
 | Puente | Dos tuberías que se cruzan sin tocarse: una pasa por encima. Desde Difícil. |
@@ -163,29 +163,32 @@ Girar tuberías para llevar el agua de cada fuente a su destino. Relajante: sin 
 
 | Dificultad | Tablero | Colores | Novedad |
 |---|---|---|---|
-| Súper fácil | 4×5 | 1 | Rectas y curvas |
-| Fácil | 5×6 | 1 | Caminos más largos y con más giros |
-| Medio | 5×6 o 5×7 | 1 | Casillas ocupadas |
+| Súper fácil | 4×5 | 1 | Rectas y curvas, siempre de arriba abajo |
+| Fácil | 5×6 | 1 | Caminos más largos; a veces entrada o salida por un costado |
+| Medio | 5×6 o 5×7 | 1 | Casillas ocupadas; más costados y algún puerto dentro |
 | Avanzado | 6×7 | 2 | T: un color llega a dos destinos |
 | Difícil | 6×8 | 3 | Cruces y puentes |
-| GOAT | 8×10 | 5 | Muchos caminos que se cruzan |
+| GOAT | 8×10 | 5 | Muchos caminos que se cruzan, en todas direcciones |
+
+**Dónde están fuentes y destinos.** Para que los caminos no vayan siempre en vertical, cada fuente puede ir arriba, en la mitad de arriba de un costado o en una casilla de dentro, y cada destino abajo, en la mitad de abajo de un costado o dentro. Cuanto más difícil, más a menudo (como mucho dos puertos dentro por nivel). Un puerto de dentro ocupa su casilla y se une a la tubería vecina por un lado.
 
 Niveles especiales (de vez en cuando): **Solo curvas**, **Ratitas por todas partes** (muchas casillas ocupadas) y **Gran red** (tablero de 8×10, un solo color y varios destinos con T).
 
 ### 3.4 Generador
 
 1. Se colocan las casillas ocupadas.
-2. Se traza el camino de cada color, de su fuente a su destino, con la longitud que pide la dificultad. Si dos destinos cambian de orden, esos caminos se cruzan con un puente.
-3. Se añaden las ramas en T hacia los destinos extra.
-4. El resto del tablero se rellena con tuberías que no forman parte de la solución.
-5. Se desordenan los giros.
+2. Se eligen los lugares de fuentes y destinos. Los que están en los bordes se emparejan para que sus caminos, vistos alrededor del tablero, queden anidados y nunca obligados a cruzarse; si la dificultad pide puentes, dos vecinos cambian de destino a propósito y se cruzan con un puente.
+3. Se traza el camino de cada color con la longitud que pide la dificultad. Cuando una punta va dentro del tablero, el camino sale desde la otra punta y el puerto se coloca donde termina: así nunca encierra a otros caminos antes de tiempo.
+4. Se añaden las ramas en T hacia los destinos extra.
+5. El resto del tablero se rellena con tuberías que no forman parte de la solución.
+6. Se desordenan los giros.
 
 Como la solución se construye antes de desordenar, **todo nivel tiene solución**. Las pruebas lo comprueban en cientos de niveles: con los giros correctos se llenan todos los destinos, sin goteos ni bloqueos.
 
 ### 3.5 Ayudas y poderes
 
 - **Pista** (gratis): señala la primera pieza del camino, siguiendo el agua, que hay que girar.
-- **Giro automático:** toca una tubería y se coloca bien.
+- **Giro automático:** toca una tubería, se coloca bien y queda fija con candado.
 - **Fontanero:** tres piezas del camino se colocan bien y quedan fijas.
 - **Presión:** 3 segundos con el recorrido correcto en transparente.
 - **Válvula:** cierra una salida de una T (llega con los niveles especiales).
@@ -326,8 +329,8 @@ src/
 | T0 | Tuberías · diseño: piezas, agua, goteo, bloqueo, casillas ocupadas, cinco ambientes y poderes con el estilo de Coches | ✅ |
 | T1 | Tuberías · lógica: piezas, agua por colores, goteos, bloqueos, generador con solución garantizada, pista y poderes; lo compartido con Coches pasa a `core` | ✅ |
 | T2 | Tuberías · prototipo jugable: dibujo, giros animados, agua que avanza, destinos, celebración, sonidos, portada y niveles. Poderes Giro automático, Fontanero y Presión | ✅ |
-| T3 | Tuberías · ajustes tras probarlo (tamaño de casillas en Difícil y GOAT, ritmo del agua) | Siguiente |
-| T4 | Tuberías · contenido completo: casillas ocupadas, T, cruces, colores y puentes hasta GOAT | |
+| T3 | Tuberías · ajustes tras probarlo: extremos rectos en todas las piezas, fuentes y destinos en los costados y dentro del tablero, el Giro automático deja la pieza fija con candado | ✅ |
+| T4 | Tuberías · contenido: repaso de la curva de dificultad y del tamaño de casillas en Difícil y GOAT | Siguiente |
 | T5 | Tuberías · poderes y niveles especiales | |
 | T6 | Tuberías · pulido | |
 

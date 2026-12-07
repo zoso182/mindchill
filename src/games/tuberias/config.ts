@@ -34,6 +34,11 @@ export interface Difficulty extends DifficultyBase {
   crosses: boolean;
   /** Piezas de relleno (las que no forman parte del camino) y su peso al sortearlas. */
   fillers: Partial<Record<PieceShape, number>>;
+  /**
+   * Dónde pueden estar fuentes y destinos, además de arriba y abajo:
+   * probabilidad de que cada uno vaya en un costado o dentro del tablero.
+   */
+  ports: { side: number; inside: number };
 }
 
 const BASE = Object.fromEntries(DIFFICULTY_BASE.map((d) => [d.id, d])) as Record<DifficultyBase['id'], DifficultyBase>;
@@ -44,12 +49,12 @@ const BASE = Object.fromEntries(DIFFICULTY_BASE.map((d) => [d.id, d])) as Record
  * cruces y puentes, y por último muchos colores a la vez.
  */
 export const DIFFICULTIES: readonly Difficulty[] = [
-  { ...BASE['super-facil'], sizes: [[4, 5]], colors: 1, branches: [0, 0], obstacles: [0, 0], path: [0.4, 0.6], bridges: 0, crosses: false, fillers: { recta: 1, curva: 2 } },
-  { ...BASE.facil, sizes: [[5, 6]], colors: 1, branches: [0, 0], obstacles: [0, 1], path: [0.5, 0.75], bridges: 0, crosses: false, fillers: { recta: 1, curva: 2 } },
-  { ...BASE.medio, sizes: [[5, 6], [5, 7]], colors: 1, branches: [0, 0], obstacles: [2, 4], path: [0.55, 0.8], bridges: 0, crosses: false, fillers: { recta: 1, curva: 2 } },
-  { ...BASE.avanzado, sizes: [[6, 7]], colors: 2, branches: [1, 1], obstacles: [1, 3], path: [0.6, 0.85], bridges: 0, crosses: false, fillers: { recta: 2, curva: 3, t: 1 } },
-  { ...BASE.dificil, sizes: [[6, 8]], colors: 3, branches: [1, 2], obstacles: [2, 4], path: [0.6, 0.85], bridges: 1, crosses: true, fillers: { recta: 2, curva: 3, t: 1 } },
-  { ...BASE.goat, sizes: [[8, 10]], colors: 5, branches: [0, 1], obstacles: [2, 4], path: [0.55, 0.8], bridges: 2, crosses: true, fillers: { recta: 2, curva: 3, t: 1, cruce: 0.3 } },
+  { ...BASE['super-facil'], sizes: [[4, 5]], colors: 1, branches: [0, 0], obstacles: [0, 0], path: [0.4, 0.6], bridges: 0, crosses: false, fillers: { recta: 1, curva: 2 }, ports: { side: 0, inside: 0 } },
+  { ...BASE.facil, sizes: [[5, 6]], colors: 1, branches: [0, 0], obstacles: [0, 1], path: [0.5, 0.75], bridges: 0, crosses: false, fillers: { recta: 1, curva: 2 }, ports: { side: 0.15, inside: 0 } },
+  { ...BASE.medio, sizes: [[5, 6], [5, 7]], colors: 1, branches: [0, 0], obstacles: [2, 4], path: [0.55, 0.8], bridges: 0, crosses: false, fillers: { recta: 1, curva: 2 }, ports: { side: 0.35, inside: 0.1 } },
+  { ...BASE.avanzado, sizes: [[6, 7]], colors: 2, branches: [1, 1], obstacles: [1, 3], path: [0.6, 0.85], bridges: 0, crosses: false, fillers: { recta: 2, curva: 3, t: 1 }, ports: { side: 0.35, inside: 0.25 } },
+  { ...BASE.dificil, sizes: [[6, 8]], colors: 3, branches: [1, 2], obstacles: [2, 4], path: [0.6, 0.85], bridges: 1, crosses: true, fillers: { recta: 2, curva: 3, t: 1 }, ports: { side: 0.35, inside: 0.3 } },
+  { ...BASE.goat, sizes: [[8, 10]], colors: 5, branches: [0, 1], obstacles: [2, 4], path: [0.55, 0.8], bridges: 2, crosses: true, fillers: { recta: 2, curva: 3, t: 1, cruce: 0.3 }, ports: { side: 0.35, inside: 0.35 } },
 ];
 
 /**
@@ -91,7 +96,7 @@ export const ENVIRONMENT_ORDER = Object.keys(ENVIRONMENTS) as EnvironmentId[];
  * se gana uno de cada, y al repetirlo se elige uno.
  */
 export const POWERS = {
-  giro: { name: 'Giro automático', description: 'Toca una tubería: se coloca en su posición correcta.' },
+  giro: { name: 'Giro automático', description: 'Toca una tubería: se coloca en su posición correcta y queda fija.' },
   fontanero: { name: 'Fontanero', description: 'Tres tuberías del camino se colocan bien y quedan fijas.' },
   presion: { name: 'Presión', description: 'Durante 3 segundos se ve el recorrido correcto en transparente.' },
   valvula: { name: 'Válvula', description: 'Cierra una salida de una T para que el agua no pase por ahí.' },

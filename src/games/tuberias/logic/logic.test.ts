@@ -166,6 +166,9 @@ describe('sesión', () => {
     const s = new Session(tinyLevel());
     expect(s.autoRotate(0)).toBe(1);
     expect(s.isRight(0)).toBe(true);
+    // Queda fija con candado: ya no se puede girar.
+    expect(s.canTap(0)).toBe(false);
+    expect(s.autoRotate(0)).toBe(-1);
     const fixed = s.plumber(createRng(1), 2);
     expect(fixed).toHaveLength(2);
     for (const c of fixed) expect(s.canTap(c)).toBe(false);
