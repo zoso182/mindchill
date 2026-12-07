@@ -1,6 +1,6 @@
 import type { ObstacleKind } from '../config';
 import type { Dir } from '../logic/types';
-import { svg } from './svg';
+import { svg } from '../../../ui/svg';
 
 const TURN: Record<string, number> = { N: 0, E: 90, S: 180, W: 270 };
 

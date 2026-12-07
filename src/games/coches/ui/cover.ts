@@ -1,6 +1,6 @@
 import { COLORS } from '../config';
 import { drawPerson, drawVehicle } from './art';
-import { svg } from './svg';
+import { svg } from '../../../ui/svg';
 
 const hex = (id: string) => COLORS.find((c) => c.id === id)!.hex;
 
