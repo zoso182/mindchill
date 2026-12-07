@@ -1,3 +1,5 @@
+import type { DifficultyBase, DifficultyId } from '../../core/difficulty';
+
 /**
  * Datos de diseño del puzzle "Coches" (ver docs/diseno.md).
  * Todo lo que se ajusta al equilibrar el juego vive aquí.
@@ -58,14 +60,9 @@ export const ALL_COLORS: readonly { id: ColorId; name: string; hex: string }[] =
  */
 export const QUEUE_VISIBLE = 72;
 
-export type DifficultyId = 'super-facil' | 'facil' | 'medio' | 'avanzado' | 'dificil' | 'goat';
+export type { DifficultyId };
 
-export interface Difficulty {
-  id: DifficultyId;
-  name: string;
-  /** Estrellas que se muestran (GOAT: 5 + fuego). */
-  stars: number;
-  fire: boolean;
+export interface Difficulty extends DifficultyBase {
   /** Cuántos colores distintos aparecen. */
   colors: number;
   /** Huecos de espera disponibles. Menos huecos = más presión. */

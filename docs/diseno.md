@@ -135,7 +135,76 @@ Ideas descartadas: congelar (no hay reloj que presione) y cambiar personas de la
 4. **Fin de nivel.** Victoria con tiempo y jugadas, récord del nivel y premio de poderes (uno de cada la primera vez; al repetir, eliges uno). Si pierdes: un hueco más gratis, deshacer o reintentar.
 5. **Reiniciar** pide confirmación.
 
-## 3. Sistema visual
+## 3. Puzzle 2: Tuberías
+
+Girar tuberías para llevar el agua de cada fuente a su destino. Relajante: sin temporizador, sin límite de jugadas y sin perder.
+
+### 3.1 Elementos
+
+| Elemento | Qué hace |
+|---|---|
+| Fuente | Echa agua de su color desde arriba del tablero. |
+| Destino | Abajo del tablero; se activa cuando le llega agua de su color. |
+| Recta, curva | Dos salidas: opuestas o en ángulo. |
+| T | Tres salidas: divide el agua. |
+| Cruce | Cuatro salidas como una sola conexión (un solo color). |
+| Puente | Dos tuberías que se cruzan sin tocarse: una pasa por encima. Desde Difícil. |
+| Casilla ocupada | Algo "enterrado" que no se puede usar: ratita, lata, pepita… según el ambiente. |
+
+### 3.2 Reglas
+
+- Tocar una tubería la gira un cuarto de vuelta (sentido horario). Las piezas no se mueven de su casilla.
+- El agua corre desde el principio, por todas las salidas que encajan; se actualiza en cada giro.
+- Una salida que no encaja con nada **gotea**, sin castigo.
+- Los colores nunca se mezclan. El agua de todas las fuentes avanza a la vez; si dos colores se encuentran, la pieza donde se tocan queda **bloqueada** (triangulito de aviso) y no pasa ninguno. El resto del agua de cada color se sigue viendo hasta ahí.
+- Se supera el nivel cuando cada destino recibe agua de su color. Deshacer y reiniciar, siempre.
+
+### 3.3 Dificultad
+
+| Dificultad | Tablero | Colores | Novedad |
+|---|---|---|---|
+| Súper fácil | 4×5 | 1 | Rectas y curvas |
+| Fácil | 5×6 | 1 | Caminos más largos y con más giros |
+| Medio | 5×6 o 5×7 | 1 | Casillas ocupadas |
+| Avanzado | 6×7 | 2 | T: un color llega a dos destinos |
+| Difícil | 6×8 | 3 | Cruces y puentes |
+| GOAT | 8×10 | 5 | Muchos caminos que se cruzan |
+
+Niveles especiales (de vez en cuando): **Solo curvas**, **Ratitas por todas partes** (muchas casillas ocupadas) y **Gran red** (tablero de 8×10, un solo color y varios destinos con T).
+
+### 3.4 Generador
+
+1. Se colocan las casillas ocupadas.
+2. Se traza el camino de cada color, de su fuente a su destino, con la longitud que pide la dificultad. Si dos destinos cambian de orden, esos caminos se cruzan con un puente.
+3. Se añaden las ramas en T hacia los destinos extra.
+4. El resto del tablero se rellena con tuberías que no forman parte de la solución.
+5. Se desordenan los giros.
+
+Como la solución se construye antes de desordenar, **todo nivel tiene solución**. Las pruebas lo comprueban en cientos de niveles: con los giros correctos se llenan todos los destinos, sin goteos ni bloqueos.
+
+### 3.5 Ayudas y poderes
+
+- **Pista** (gratis): señala la primera pieza del camino, siguiendo el agua, que hay que girar.
+- **Giro automático:** toca una tubería y se coloca bien.
+- **Fontanero:** tres piezas del camino se colocan bien y quedan fijas.
+- **Presión:** 3 segundos con el recorrido correcto en transparente.
+- **Válvula:** cierra una salida de una T (llega con los niveles especiales).
+
+Se empieza con 10 de cada uno y van apareciendo poco a poco, como en Coches.
+
+### 3.6 Ambientes
+
+Rotan nivel a nivel, cada uno con su fuente, su destino y sus casillas ocupadas (con tierrita alrededor, como "descubiertas"):
+
+| Ambiente | Fuente → destino | Casillas ocupadas |
+|---|---|---|
+| Jardín | bomba → bebedero de dos gatitos | ratita, lata, pepita, piedra, setas, caracol, hueso, cristal, engranaje |
+| Baño | grifo → lavamanos | patito, jabón, cepillo, esponja, papel, champú |
+| Calle | hidrante → plato del perrito | alcantarilla, cono, palomita, ladrillo, botella, hoja seca |
+| Cocina | grifo → olla | taza, tomate, huevo, queso, galleta, cuchara |
+| Sótano | calentador → lavadora | tuerca, caja, arañita, foco, pintura, tornillo |
+
+## 4. Sistema visual
 
 - **Tipografía:** DM Sans, incluida en la app para que funcione sin conexión.
 - **Tema:** siempre oscuro, aunque el iPhone esté en modo claro.
@@ -160,7 +229,7 @@ Ideas descartadas: congelar (no hay reloj que presione) y cambiar personas de la
 - **Pasajeros:** vistos desde arriba, con hombros, cabeza y manos hacia delante, de un solo color. La cabeza va un tono más oscuro y cada persona mira hacia donde avanza la fila.
 - **Tamaños:** los vehículos se dibujan siempre con sus proporciones; la celda del aparcamiento tiene un tamaño máximo, así en niveles fáciles queda más espacio libre. Personas de unos 16 px.
 
-### 3.1 Ambientes
+### 4.1 Ambientes
 
 Cada ambiente es un "fondo" independiente que se elige al azar en cada nivel. **Todo el juego va de noche y la app entera en oscuro**: relaja más la vista. (Las versiones de día siguen en el código por si algún día se quieren recuperar.)
 
@@ -177,7 +246,7 @@ Cada ambiente es un "fondo" independiente que se elige al azar en cada nivel. **
 | Terminal de buses interprovincial (sala de espera) | En el juego |
 | Temáticos (espacio y aliens, gatitos…) | Idea futura |
 
-## 4. Arquitectura
+## 5. Arquitectura
 
 ```
 src/
@@ -185,6 +254,8 @@ src/
   core/                Lo compartido por todos los puzzles
     game.ts            Contrato que cumple cada puzzle
     rng.ts             Azar con semilla (niveles repetibles)
+    difficulty.ts      Las seis dificultades, su sorteo y la semilla de cada nivel
+    progress.ts        Progreso guardado de cada puzzle: nivel, récords, poderes
     storage.ts         Guardado local del progreso
   hub/                 Menú de la colección
   games/
@@ -208,6 +279,14 @@ src/
         levels.ts      Pantalla de niveles y récords
         cover.ts       Ilustración para la portada
         feedback.ts    Sonidos y vibración
+    tuberias/
+      config.ts        Colores del agua, piezas, dificultades, ambientes y poderes
+      progress.ts      Progreso guardado
+      logic/           Reglas puras, con pruebas
+        pieces.ts      Piezas, salidas y giros
+        flow.ts        Cómo corre el agua: goteos, bloqueos y destinos
+        generator.ts   Crea niveles con solución garantizada
+        session.ts     Partida: girar, deshacer, reiniciar, pista y poderes
 ```
 
 - **Las reglas van separadas del dibujo.** La lógica de cada puzzle es código puro con pruebas automáticas (Vitest); la parte visual solo la muestra.
@@ -216,7 +295,7 @@ src/
 - **Pistas.** Si vas por el camino del generador, la pista es el siguiente paso de ese camino. Si te desvías, se busca el color que la fila necesita y qué vehículo lo está tapando.
 - **Publicación.** Cada cambio que entra en `main` se prueba, se compila y se publica solo en GitHub Pages.
 
-## 5. Fases
+## 6. Fases
 
 | Fase | Contenido | Estado |
 |---|---|---|
@@ -228,9 +307,15 @@ src/
 | 5 | Todo oscuro, seis poderes con iconos (grúa, rellenar, imán, revelar), herramientas arriba, obstáculos, candados, niebla, premio a elegir al repetir, hueco gratis al perder | ✅ |
 | 6 | Tocar coches sin esperar, suelos más oscuros en los ambientes nuevos, desvíos, nueva marcha, emergencias (ambulancia y bomberos), poderes que aparecen poco a poco con su recorrido, explicación de novedades | ✅ |
 | 7 | Cierre de Coches: el coche va a un hueco libre en vez de esperar, desvíos siempre útiles y con cartel más pequeño, pantallas angostas (Android), descapotables con asientos (bus de 12), médicos y bomberos marcados, sirenas, obstáculos grandes, sonidos nuevos | ✅ |
-| 8 | Segundo puzzle: Tuberías (Pipe Connect), con el diseño de la dinámica primero | Siguiente |
+| T0 | Tuberías · diseño: piezas, agua, goteo, bloqueo, casillas ocupadas, cinco ambientes y poderes con el estilo de Coches | ✅ |
+| T1 | Tuberías · lógica: piezas, agua por colores, goteos, bloqueos, generador con solución garantizada, pista y poderes; lo compartido con Coches pasa a `core` | ✅ |
+| T2 | Tuberías · prototipo jugable (rectas y curvas, un color): dibujo, giros animados, agua que avanza, destinos, celebración, sonidos y portada | Siguiente |
+| T3 | Tuberías · ajustes tras probarlo | |
+| T4 | Tuberías · contenido completo: casillas ocupadas, T, cruces, colores y puentes hasta GOAT | |
+| T5 | Tuberías · poderes y niveles especiales | |
+| T6 | Tuberías · pulido | |
 
-## 6. Decisiones tomadas
+## 7. Decisiones tomadas
 
 - **Progresión:** niveles en orden (1, 2, 3…) con la dificultad de cada uno **al azar**, sin patrón fijo, para que sorprenda. La semilla del nivel decide su dificultad, así que el "Nivel 42" es siempre el mismo.
 - **Huecos:** fijos según la dificultad. Más adelante podrían llegar "poderes" que se desbloquean jugando.
