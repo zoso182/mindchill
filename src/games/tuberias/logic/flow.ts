@@ -145,14 +145,15 @@ export function computeFlow(board: Board): Flow {
         const [dx, dy] = STEP[d];
         const nx = x + dx;
         const ny = y + dy;
+        // Destino (en el borde o dentro del tablero): se llena si es su color.
+        const drain = portAt(board.drains, x, y, d);
+        if (drain >= 0) {
+          if (board.drains[drain].color === color) filled[drain] = true;
+          else leaks.push({ x, y, side: d, color });
+          continue;
+        }
+        if (portAt(board.sources, x, y, d) >= 0) continue;
         if (nx < 0 || ny < 0 || nx >= board.cols || ny >= board.rows) {
-          const drain = portAt(board.drains, x, y, d);
-          if (drain >= 0) {
-            if (board.drains[drain].color === color) filled[drain] = true;
-            else leaks.push({ x, y, side: d, color });
-            continue;
-          }
-          if (portAt(board.sources, x, y, d) >= 0) continue;
           leaks.push({ x, y, side: d, color });
           continue;
         }

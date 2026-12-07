@@ -16,17 +16,28 @@ export interface Blocked {
   object: string;
 }
 
-export type Cell = Pipe | Blocked;
+/** Casilla donde hay una fuente o un destino dentro del tablero. */
+export interface PortCell {
+  kind: 'port';
+  role: 'source' | 'drain';
+  color: WaterId;
+  /** Lado de esta casilla por el que se conecta su tubería. */
+  side: Dir;
+}
+
+export type Cell = Pipe | Blocked | PortCell;
 
 /**
- * Fuente o destino, en el borde del tablero: la casilla (x, y) a la que
- * se conecta y el lado de esa casilla que da hacia fuera.
+ * Fuente o destino: la casilla de tubería (x, y) a la que se conecta y el
+ * lado de esa casilla que da hacia él. Puede estar fuera del tablero (en
+ * un borde) o dentro, en la casilla vecina por ese lado (`inside`).
  */
 export interface Port {
   color: WaterId;
   x: number;
   y: number;
   side: Dir;
+  inside?: boolean;
 }
 
 export interface Board {

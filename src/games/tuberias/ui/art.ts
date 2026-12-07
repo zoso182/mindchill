@@ -65,7 +65,7 @@ export function pipe(g: SVGGElement, c: string, h: number, water: string | null,
       return [`M${a[0]*h-b[0]*off} ${a[1]*h-b[1]*off} L${s0[0]} ${s0[1]} A${rr} ${rr} 0 0 ${sw} ${e0[0]} ${e0[1]} L${b[0]*h-a[0]*off} ${b[1]*h-a[1]*off}`];}
     return d.map(k=>{const [x,y]=V[k];const ox=y?-off:0,oy=x?-off:0;return `M${ox} ${oy} L${x*h+ox} ${y*h+oy}`;});
   };
-  const draw=(off: number,w: number,col: string,ex: A={})=>lines(off).forEach(p=>el('path',{d:p,fill:'none',stroke:col,'stroke-width':w,'stroke-linecap':curve||d.length===1?'butt':'round',...ex},g));
+  const draw=(off: number,w: number,col: string,ex: A={})=>lines(off).forEach(p=>el('path',{d:p,fill:'none',stroke:col,'stroke-width':w,'stroke-linecap':'butt',...ex},g));
   const W0=h*0.62;
   draw(-h*0.05,W0,'rgba(40,24,20,.25)',{transform:`translate(0 ${h*0.05})`});
   draw(0,W0,P.shade);draw(h*0.05,W0*0.8,P.body);

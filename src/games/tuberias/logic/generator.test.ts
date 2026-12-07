@@ -49,14 +49,42 @@ describe('generador de Tuberías', () => {
     }
   });
 
-  it('fuentes arriba y destinos abajo, en el borde, con un color por fuente', () => {
+  it('fuentes y destinos bien colocados: en un borde o en una casilla de dentro, con un color por fuente', () => {
+    const STEP: Record<number, [number, number]> = { 1: [0, -1], 2: [1, 0], 4: [0, 1], 8: [-1, 0] };
     for (const { board, number } of LEVELS) {
-      for (const p of board.sources) expect([p.y, p.side], `nivel ${number}`).toEqual([0, 1]);
-      for (const p of board.drains) expect([p.y, p.side], `nivel ${number}`).toEqual([board.rows - 1, 4]);
+      const check = (p: (typeof board.sources)[number], role: 'source' | 'drain') => {
+        const [dx, dy] = STEP[p.side];
+        const x = p.x + dx;
+        const y = p.y + dy;
+        const outside = x < 0 || y < 0 || x >= board.cols || y >= board.rows;
+        expect(outside, `nivel ${number}`).toBe(!p.inside);
+        if (p.inside) {
+          // La casilla del puerto es suya: mismo papel, color y lado (mirando hacia su tubería).
+          const cell = board.cells[y * board.cols + x];
+          expect(cell, `nivel ${number}`).toMatchObject({ kind: 'port', role, color: p.color, side: STEP[p.side][0] ? (p.side === 2 ? 8 : 2) : p.side === 1 ? 4 : 1 });
+        } else {
+          // Fuentes arriba o en un costado; destinos abajo o en un costado.
+          expect(p.side, `nivel ${number}`).not.toBe(role === 'source' ? 4 : 1);
+        }
+      };
+      for (const p of board.sources) check(p, 'source');
+      for (const p of board.drains) check(p, 'drain');
+      const ports = board.cells.filter((c) => c.kind === 'port').length;
+      expect(ports).toBe([...board.sources, ...board.drains].filter((p) => p.inside).length);
       expect(new Set(board.sources.map((p) => p.color)).size).toBe(board.sources.length);
       // Cada destino es de un color que tiene fuente.
       for (const d of board.drains) expect(board.sources.some((s) => s.color === d.color)).toBe(true);
     }
+  });
+
+  it('variedad: Súper fácil siempre de arriba abajo; desde Medio hay costados y casillas de dentro', () => {
+    const classic = (l: Level) => l.board.sources.every((p) => p.side === 1 && !p.inside) && l.board.drains.every((p) => p.side === 4 && !p.inside);
+    for (const l of LEVELS.filter((l) => l.difficulty.id === 'super-facil')) expect(classic(l), `nivel ${l.number}`).toBe(true);
+    const hard = LEVELS.filter((l) => ['dificil', 'goat'].includes(l.difficulty.id));
+    expect(hard.filter(classic).length / hard.length).toBeLessThan(0.2);
+    expect(LEVELS.some((l) => l.board.drains.some((p) => p.inside))).toBe(true);
+    expect(LEVELS.some((l) => l.board.sources.some((p) => p.inside))).toBe(true);
+    expect(LEVELS.some((l) => l.board.drains.some((p) => p.side === 2 || p.side === 8))).toBe(true);
   });
 
   it('cada dificultad trae lo suyo', () => {
