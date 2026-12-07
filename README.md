@@ -4,6 +4,7 @@ Puzzles simples para pasar el tiempo y relajar la mente. Sin anuncios.
 
 - **Jugar:** https://zoso182.github.io/mindchill/ (en el iPhone: ábrelo en Safari → Compartir → **Añadir a pantalla de inicio**).
 - **Diseño:** [docs/diseno.md](docs/diseno.md)
+- **Para continuar el proyecto (personas o IA):** [docs/guia-para-continuar.md](docs/guia-para-continuar.md)
 
 ## Desarrollo
 
