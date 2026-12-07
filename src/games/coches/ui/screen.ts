@@ -10,6 +10,7 @@ import { ENVIRONMENTS } from './environments';
 import { Feedback, loadSettings, saveSettings } from './feedback';
 import { ICON, stars } from './icons';
 import { Scene } from './scene';
+import { clock } from '../../../ui/format';
 
 /** Huecos que caben en la calle (contando los extra). */
 const MAX_SLOTS = 8;
@@ -721,8 +722,4 @@ export class PlayScreen {
     }
     if (key === 'haptics' && settings.haptics) this.feedback.haptic(15);
   }
-}
-
-export function clock(secs: number): string {
-  return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
 }

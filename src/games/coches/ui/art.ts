@@ -1,5 +1,5 @@
 import type { VehicleKind } from '../config';
-import { svg } from './svg';
+import { svg } from '../../../ui/svg';
 
 /** Tamaño de dibujo de cada vehículo (apunta hacia arriba, centrado en 0,0). */
 export const ART_SIZE: Record<VehicleKind, { w: number; l: number }> = {

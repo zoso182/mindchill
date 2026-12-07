@@ -258,6 +258,12 @@ src/
     progress.ts        Progreso guardado de cada puzzle: nivel, récords, poderes
     storage.ts         Guardado local del progreso
   hub/                 Menú de la colección
+  ui/                  Piezas visuales comunes a todos los puzzles
+    svg.ts             Crear elementos SVG
+    icons.ts           Iconos de línea (barra de arriba y poderes)
+    sound.ts           Base de sonidos y vibración, y ajustes
+    levels.ts          Pantalla de niveles
+    format.ts          Formato de tiempos
   games/
     registry.ts        Lista de puzzles
     coches/
@@ -281,12 +287,22 @@ src/
         feedback.ts    Sonidos y vibración
     tuberias/
       config.ts        Colores del agua, piezas, dificultades, ambientes y poderes
+      index.ts         Rutas del puzzle (#/tuberias, #/tuberias/niveles, #/tuberias/12)
       progress.ts      Progreso guardado
       logic/           Reglas puras, con pruebas
         pieces.ts      Piezas, salidas y giros
         flow.ts        Cómo corre el agua: goteos, bloqueos y destinos
         generator.ts   Crea niveles con solución garantizada
         session.ts     Partida: girar, deshacer, reiniciar, pista y poderes
+      ui/
+        art.ts         Dibujos: tuberías, puentes, objetos enterrados, fuentes y destinos
+        scenery.ts     Los 5 ambientes (jardín, baño, calle, cocina, sótano)
+        scene.ts       Escena: tablero, agua que avanza, goteos y celebración
+        screen.ts      Pantalla de juego, poderes, botones y ventanas
+        levels.ts      Pantalla de niveles
+        cover.ts       Ilustración para la portada
+        icons.ts       Iconos de sus poderes
+        feedback.ts    Sonidos: giro, agua, destino lleno, bloqueo
 ```
 
 - **Las reglas van separadas del dibujo.** La lógica de cada puzzle es código puro con pruebas automáticas (Vitest); la parte visual solo la muestra.
@@ -309,8 +325,8 @@ src/
 | 7 | Cierre de Coches: el coche va a un hueco libre en vez de esperar, desvíos siempre útiles y con cartel más pequeño, pantallas angostas (Android), descapotables con asientos (bus de 12), médicos y bomberos marcados, sirenas, obstáculos grandes, sonidos nuevos | ✅ |
 | T0 | Tuberías · diseño: piezas, agua, goteo, bloqueo, casillas ocupadas, cinco ambientes y poderes con el estilo de Coches | ✅ |
 | T1 | Tuberías · lógica: piezas, agua por colores, goteos, bloqueos, generador con solución garantizada, pista y poderes; lo compartido con Coches pasa a `core` | ✅ |
-| T2 | Tuberías · prototipo jugable (rectas y curvas, un color): dibujo, giros animados, agua que avanza, destinos, celebración, sonidos y portada | Siguiente |
-| T3 | Tuberías · ajustes tras probarlo | |
+| T2 | Tuberías · prototipo jugable: dibujo, giros animados, agua que avanza, destinos, celebración, sonidos, portada y niveles. Poderes Giro automático, Fontanero y Presión | ✅ |
+| T3 | Tuberías · ajustes tras probarlo (tamaño de casillas en Difícil y GOAT, ritmo del agua) | Siguiente |
 | T4 | Tuberías · contenido completo: casillas ocupadas, T, cruces, colores y puentes hasta GOAT | |
 | T5 | Tuberías · poderes y niveles especiales | |
 | T6 | Tuberías · pulido | |

@@ -24,6 +24,10 @@
   --pw-rellenar: #5fca8a;
   --pw-iman: #f07b7b;
   --pw-revelar: #6cc6f0;
+  --pw-giro: #f2cf4a;
+  --pw-fontanero: #f39a4a;
+  --pw-presion: #6cc6f0;
+  --pw-valvula: #b39af0;
   --tool: #8fd3f4;
   font-family: 'DM Sans Variable', system-ui, -apple-system, sans-serif;
   color: var(--text);
@@ -212,6 +216,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .power-rellenar { --pc: var(--pw-rellenar); }
 .power-iman { --pc: var(--pw-iman); }
 .power-revelar { --pc: var(--pw-revelar); }
+.power-giro { --pc: var(--pw-giro); }
+.power-fontanero { --pc: var(--pw-fontanero); }
+.power-presion { --pc: var(--pw-presion); }
+.power-valvula { --pc: var(--pw-valvula); }
 .scene { width: 100%; height: 100%; max-width: 520px; display: block; touch-action: none; -webkit-touch-callout: none; }
 
 .round-btn {
@@ -369,4 +377,22 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .powers { gap: 5px; padding: 10px 10px 12px; }
   .power-btn { width: 44px; height: 48px; border-radius: 15px; }
   .power-btn .ico { width: 21px; height: 21px; }
+}
+
+/* ——— Tuberías ——— */
+.pressure-note { top: auto; bottom: 8px; background: var(--pw-presion); color: #1e222a; }
+.tub-scene .tub-piece { transform-box: view-box; }
+.tub-scene .tub-drop { animation: tub-drip 1.4s ease-in infinite; opacity: 0; }
+.tub-scene .tub-warn { animation: tub-warn 0.9s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+.tub-scene .tub-hint { fill: none; stroke: #fff; stroke-width: 3; animation: tub-hint 0.9s ease-in-out infinite alternate; pointer-events: none; }
+.tub-scene .tub-ghost { pointer-events: none; }
+@keyframes tub-drip {
+  0% { transform: translateY(0); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translateY(14px); opacity: 0; }
+}
+@keyframes tub-warn { from { opacity: 0.75; } to { opacity: 1; transform: scale(1.08); } }
+@keyframes tub-hint { from { opacity: 0.35; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .tub-scene .tub-drop, .tub-scene .tub-warn, .tub-scene .tub-hint { animation: none; opacity: 1; }
 }

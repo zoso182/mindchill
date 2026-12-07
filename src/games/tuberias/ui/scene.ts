@@ -1,0 +1,280 @@
+import { svg } from '../../../ui/svg';
+import { ENVIRONMENTS, type EnvironmentId } from '../config';
+import type { Flow } from '../logic/flow';
+import { outlets, STEP, type Dir } from '../logic/pieces';
+import type { Board, Level } from '../logic/types';
+import { bridge, drawObject, el, pipe, WATER } from './art';
+import { SCENERY, type Frame } from './scenery';
+
+/** Ancho fijo de la escena; el alto se adapta a la pantalla. */
+const SW = 370;
+/** Alto de la pared de arriba (donde están las fuentes). */
+const WALL = 134;
+/** Espacio debajo del tablero para los destinos. */
+const BOTTOM = 96;
+const LETTERS: [Dir, string][] = [
+  [1, 'N'],
+  [2, 'E'],
+  [4, 'S'],
+  [8, 'W'],
+];
+const letters = (mask: number) => LETTERS.filter(([d]) => mask & d).map(([, l]) => l).join('');
+
+/**
+ * Escena de Tuberías: fondo del ambiente, tablero, piezas, agua, fuentes
+ * y destinos. Solo dibuja; las reglas viven en logic/.
+ */
+export class Scene {
+  readonly root: SVGSVGElement;
+  private bg!: SVGGElement;
+  private pieces!: SVGGElement;
+  private marks!: SVGGElement;
+  private ports!: SVGGElement;
+  private cellGroups: SVGGElement[] = [];
+  private cols = 0;
+  private rows = 0;
+  private cell = 66;
+  private bx = 0;
+  private by = WALL;
+  private SH = 640;
+  private env: EnvironmentId = 'jardin';
+  private flow: Flow | null = null;
+  private colors = 1;
+
+  constructor() {
+    this.root = svg('svg', { class: 'scene tub-scene', preserveAspectRatio: 'xMidYMid meet' });
+  }
+
+  /** Prepara un nivel. `ratio` = alto / ancho del espacio disponible. */
+  load(level: Level, board: Board, flow: Flow, ratio: number): void {
+    this.env = level.environment;
+    this.cols = board.cols;
+    this.rows = board.rows;
+    this.colors = board.sources.length;
+    this.SH = Math.round(Math.max(560, Math.min(900, SW * ratio)));
+    this.cell = Math.min((SW - 40) / this.cols, (this.SH - WALL - BOTTOM) / this.rows, 66);
+    this.bx = (SW - this.cols * this.cell) / 2;
+    this.by = Math.max(WALL, this.SH - BOTTOM - this.rows * this.cell);
+    this.root.setAttribute('viewBox', `0 0 ${SW} ${this.SH}`);
+    this.root.replaceChildren();
+    const clip = svg('clipPath', { id: 'tub-clip' }, this.root);
+    svg('rect', { width: SW, height: this.SH, rx: 24 }, clip);
+    const all = el('g', { 'clip-path': 'url(#tub-clip)' }, this.root);
+    this.bg = el('g', {}, all);
+    this.ports = el('g', {}, all);
+    const boardG = el('g', { transform: `translate(${this.bx} ${this.by})` }, all);
+    this.pieces = el('g', {}, boardG);
+    this.marks = el('g', { class: 'tub-marks' }, boardG);
+    this.drawBackground();
+    const sc = SCENERY[this.env];
+    const tiles = el('g', {}, this.pieces);
+    const c = this.cell;
+    for (let y = 0; y < this.rows; y++)
+      for (let x = 0; x < this.cols; x++) svg('rect', { x: x * c + 2.5, y: y * c + 2.5, width: c - 5, height: c - 5, rx: c * 0.18, fill: sc.tile }, tiles);
+    this.cellGroups = board.cells.map((_, i) => el('g', { transform: `translate(${(i % this.cols) * c + c / 2} ${Math.floor(i / this.cols) * c + c / 2})` }, this.pieces));
+    this.flow = flow;
+    board.cells.forEach((_, i) => this.drawCell(board, i));
+    this.drawPorts(board, flow);
+    this.drawMarks(board, flow);
+  }
+
+  private drawBackground(): void {
+    const sc = SCENERY[this.env];
+    const c = this.cell;
+    const frame: Frame = { x: this.bx - 12, y: this.by - 12, w: this.cols * c + 24, h: this.rows * c + 24, r: 22 };
+    sc.bg(this.bg, SW, this.SH, frame);
+    if (sc.dim) svg('rect', { width: SW, height: frame.y + frame.h + 4, fill: `rgba(16,19,24,${sc.dim})` }, this.bg);
+  }
+
+  /** Dibuja una casilla tal como está ahora (pieza, agua y si está fija). */
+  private drawCell(board: Board, i: number, waterDelay = -1): void {
+    const g = this.cellGroups[i];
+    g.replaceChildren();
+    const cell = board.cells[i];
+    const h = this.cell / 2;
+    if (cell.kind === 'object') {
+      drawObject(el('g', {}, g), cell.object, this.cell / 60, SCENERY[this.env].dirt);
+      return;
+    }
+    const inner = el('g', { class: 'tub-piece' }, g);
+    const water = this.flow?.water[i] ?? [null];
+    if (cell.shape === 'puente') {
+      bridge(inner, h, water[1], water[0]);
+    } else {
+      const l = letters(outlets(cell.shape, cell.rot));
+      if (water[0] && waterDelay >= 0) {
+        // El agua aparece encima de la pieza seca, con un pequeño retraso según lo lejos que está de la fuente.
+        pipe(el('g', {}, inner), l, h, null);
+        const wet = el('g', { class: 'tub-wet' }, inner);
+        pipe(wet, l, h, water[0]);
+        wet.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: waterDelay, fill: 'backwards', easing: 'ease-out' });
+      } else pipe(inner, l, h, water[0]);
+    }
+    if (cell.fixed) this.lockBadge(g, h);
+  }
+
+  private lockBadge(g: SVGGElement, h: number): void {
+    const b = el('g', { transform: `translate(${h * 0.62} ${-h * 0.62}) scale(${h / 33})` }, g);
+    svg('circle', { r: 9, fill: '#F39A4A' }, b);
+    svg('path', { d: 'M-3.6 -1 v-2.2 a3.6 3.6 0 0 1 7.2 0 v2.2', fill: 'none', stroke: '#1e222a', 'stroke-width': 1.8 }, b);
+    svg('rect', { x: -5, y: -1.4, width: 10, height: 7, rx: 1.6, fill: '#1e222a' }, b);
+  }
+
+  /** Fuentes arriba y destinos abajo, con su tramo de tubería hasta el tablero. */
+  private drawPorts(board: Board, flow: Flow): void {
+    this.ports.replaceChildren();
+    const sc = SCENERY[this.env];
+    const c = this.cell;
+    const h = c / 2;
+    const stub = (x: number, y1: number, y2: number, color: string | null) => {
+      svg('path', { d: `M${x} ${y1} V${y2}`, stroke: '#B9B6C3', 'stroke-width': h * 0.62 }, this.ports);
+      svg('path', { d: `M${x} ${y1} V${y2}`, stroke: '#D4D2DB', 'stroke-width': h * 0.48, transform: `translate(${-h * 0.04} 0)` }, this.ports);
+      if (color) svg('path', { d: `M${x} ${y1} V${y2}`, stroke: WATER[color][0], 'stroke-width': h * 0.38 }, this.ports);
+    };
+    const many = board.sources.length > 1;
+    const ss = Math.min(1, (c / 66) * (many ? 1.15 : 1.35));
+    for (const p of board.sources) {
+      const x = this.bx + (p.x + 0.5) * c;
+      stub(x, 78 + 26 * ss, this.by + 4, p.color);
+      sc.src(el('g', { transform: `translate(${x} 78)` }, this.ports), ss, p.color);
+    }
+    const yb = this.by + this.rows * c;
+    const compact = board.drains.length > 1;
+    const sd = compact ? Math.min(0.85, c / 62) : Math.min(1.05, c / 60);
+    sc.front(this.ports, SW, this.SH);
+    if (sc.dim) svg('rect', { y: yb + 12, width: SW, height: this.SH - yb, fill: `rgba(16,19,24,${sc.dim})` }, this.ports);
+    board.drains.forEach((p, k) => {
+      const x = this.bx + (p.x + 0.5) * c;
+      const full = flow.filled[k];
+      stub(x, yb - 4, yb + 26 * sd, full ? p.color : null);
+      const g = el('g', { transform: `translate(${x} ${yb + 38 * sd})`, class: full ? 'tub-drain full' : 'tub-drain' }, this.ports);
+      sc.dst(g, sd, full, p.color, compact);
+      // Con varios colores, una gotita indica de qué color es cada destino.
+      if (this.colors > 1) {
+        const dy = yb + 38 * sd + 30 * sd;
+        svg('path', { d: `M${x} ${dy - 7} C${x + 5} ${dy - 1} ${x + 5} ${dy + 4} ${x} ${dy + 4} C${x - 5} ${dy + 4} ${x - 5} ${dy - 1} ${x} ${dy - 7}Z`, fill: WATER[p.color][0], stroke: '#1B1F26', 'stroke-width': 1.2 }, this.ports);
+      }
+    });
+    sc.front2?.(this.ports, SW, this.SH);
+  }
+
+  /** Goteos y bloqueos (triangulito de aviso). */
+  private drawMarks(board: Board, flow: Flow): void {
+    this.marks.replaceChildren();
+    const c = this.cell;
+    const h = c / 2;
+    for (const leak of flow.leaks) {
+      const [dx, dy] = STEP[leak.side];
+      const x = (leak.x + 0.5) * c + dx * h;
+      const y = (leak.y + 0.5) * c + dy * h;
+      const g = el('g', { transform: `translate(${x} ${y})` }, this.marks);
+      const [wc] = WATER[leak.color];
+      const r = h * 0.11;
+      const drop = (cy: number, k: number, delay: number) => {
+        const d = svg('path', { d: `M0 ${cy - r * 1.8 * k} C${r * k} ${cy - r * 0.6 * k} ${r * k} ${cy + r * k} 0 ${cy + r * k} C${-r * k} ${cy + r * k} ${-r * k} ${cy - r * 0.6 * k} 0 ${cy - r * 1.8 * k}Z`, fill: wc, class: 'tub-drop' }, g);
+        d.style.animationDelay = `${delay}ms`;
+      };
+      drop(h * 0.15, 1, 0);
+      drop(h * 0.15, 0.8, 700);
+    }
+    for (const { cell } of flow.blocked) {
+      const x = ((cell % board.cols) + 0.5) * c;
+      const y = (Math.floor(cell / board.cols) + 0.5) * c;
+      const g = el('g', { transform: `translate(${x} ${y})`, class: 'tub-warn' }, this.marks);
+      svg('path', { d: `M0 ${-h * 0.4} L${h * 0.42} ${h * 0.32} L${-h * 0.42} ${h * 0.32}Z`, fill: '#F5C84C', stroke: '#F5C84C', 'stroke-width': h * 0.1, 'stroke-linejoin': 'round' }, g);
+      svg('rect', { x: -h * 0.045, y: -h * 0.16, width: h * 0.09, height: h * 0.26, rx: 1.5, fill: '#5B3A2E' }, g);
+      svg('circle', { cy: h * 0.2, r: h * 0.055, fill: '#5B3A2E' }, g);
+    }
+  }
+
+  /**
+   * Una pieza giró (`turns` cuartos de vuelta): se dibuja en su nueva posición
+   * y se anima el giro desde la anterior.
+   */
+  turn(board: Board, cell: number, turns = 1): void {
+    if (!turns) return;
+    this.drawCell(board, cell);
+    const piece = this.cellGroups[cell].querySelector('.tub-piece');
+    piece?.animate([{ transform: `rotate(${-90 * turns}deg)` }, { transform: 'rotate(0deg)' }], { duration: 150 + 60 * (Math.abs(turns) - 1), easing: 'cubic-bezier(.3,1.4,.5,1)' });
+  }
+
+  /**
+   * Nuevo estado del agua: redibuja lo que cambió; el agua nueva avanza desde la fuente.
+   * `skip`: la pieza que se gira (la dibuja `turn`, después de esto).
+   */
+  update(board: Board, flow: Flow, skip?: number, force: number[] = []): { wet: number; filled: number[]; blocked: number; delay: number } {
+    const old = this.flow;
+    this.flow = flow;
+    const changed: number[] = [];
+    board.cells.forEach((_, i) => {
+      if (!old || old.water[i].join() !== flow.water[i].join() || force.includes(i)) changed.push(i);
+    });
+    const fresh = changed.filter((i) => flow.water[i].some((w, ch) => w && old?.water[i][ch] !== w));
+    const base = Math.min(...fresh.map((i) => Math.max(...flow.depth[i])), Infinity);
+    let delay = 0;
+    for (const i of changed) {
+      if (i === skip) continue;
+      const isFresh = fresh.includes(i);
+      const d = isFresh ? Math.min(1400, (Math.max(...flow.depth[i]) - base) * 70) : -1;
+      delay = Math.max(delay, d);
+      this.drawCell(board, i, d);
+    }
+    const filled = flow.filled.flatMap((f, k) => (f && !old?.filled[k] ? [k] : []));
+    this.drawPorts(board, flow);
+    this.drawMarks(board, flow);
+    const newBlocked = flow.blocked.filter((b) => !old?.blocked.some((o) => o.cell === b.cell && o.channel === b.channel)).length;
+    return { wet: fresh.length, filled, blocked: newBlocked, delay };
+  }
+
+  /** Casilla bajo el dedo, o -1. */
+  cellAt(clientX: number, clientY: number): number {
+    const ctm = this.root.getScreenCTM();
+    if (!ctm) return -1;
+    const pt = new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse());
+    const x = Math.floor((pt.x - this.bx) / this.cell);
+    const y = Math.floor((pt.y - this.by) / this.cell);
+    if (x < 0 || y < 0 || x >= this.cols || y >= this.rows) return -1;
+    return y * this.cols + x;
+  }
+
+  /** Pista: un aro que late sobre la casilla. */
+  highlight(cell: number): void {
+    this.marks.querySelector('.tub-hint')?.remove();
+    const c = this.cell;
+    const ring = svg('rect', { x: (cell % this.cols) * c + 2, y: Math.floor(cell / this.cols) * c + 2, width: c - 4, height: c - 4, rx: c * 0.2, class: 'tub-hint' }, this.marks);
+    setTimeout(() => ring.remove(), 2600);
+  }
+
+  clearHint(): void {
+    this.marks.querySelector('.tub-hint')?.remove();
+  }
+
+  /** Presión: el recorrido correcto en transparente durante `ms`. */
+  ghost(solved: Board, solvedFlow: Flow, path: number[], ms: number): void {
+    const g = el('g', { class: 'tub-ghost' }, this.marks);
+    const h = this.cell / 2;
+    for (const i of path) {
+      const cell = solved.cells[i];
+      if (cell.kind !== 'pipe' || cell.shape === 'puente') continue;
+      const p = el('g', { transform: `translate(${((i % this.cols) + 0.5) * this.cell} ${(Math.floor(i / this.cols) + 0.5) * this.cell})` }, g);
+      pipe(p, letters(outlets(cell.shape, cell.rot)), h, solvedFlow.water[i][0]);
+    }
+    g.animate([{ opacity: 0 }, { opacity: 0.6, offset: 0.1 }, { opacity: 0.6, offset: 0.85 }, { opacity: 0 }], { duration: ms, fill: 'forwards' }).finished.then(() => g.remove());
+  }
+
+  /** Celebración: los destinos saltan de alegría. */
+  celebrate(): void {
+    this.ports.querySelectorAll<SVGGElement>('.tub-drain').forEach((d, i) => {
+      d.firstElementChild?.animate(
+        [{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-6px) scale(1.08)' }, { transform: 'translateY(0) scale(1)' }],
+        { duration: 520, delay: i * 90, iterations: 2, easing: 'ease-in-out' },
+      );
+    });
+    this.pieces.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.2)' }, { filter: 'brightness(1)' }], { duration: 700 });
+  }
+
+  get placeName(): string {
+    return ENVIRONMENTS[this.env].name;
+  }
+}
+

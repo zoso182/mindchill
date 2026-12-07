@@ -7,7 +7,7 @@ import { drawObstacle } from './obstacles';
 import { drawEnvironment } from './environments';
 import { LAYOUT, setSceneHeight } from './layout';
 import { heading, pathLength, smoothPath, spaced, unwrap, type Pt } from './route';
-import { place, poseTransform, svg, type Pose } from './svg';
+import { place, poseTransform, svg, type Pose } from '../../../ui/svg';
 
 const HEX = new Map<string, string>(ALL_COLORS.map((c) => [c.id, c.hex]));
 const ANGLE: Record<string, number> = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 };

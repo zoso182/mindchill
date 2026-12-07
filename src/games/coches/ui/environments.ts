@@ -1,6 +1,6 @@
 import type { SceneryId } from '../config';
 import { LAYOUT } from './layout';
-import { svg } from './svg';
+import { svg } from '../../../ui/svg';
 
 /** Colores comunes a todos los ambientes (calle, aparcamiento, textos). */
 interface Base {
