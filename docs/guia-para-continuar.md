@@ -55,8 +55,8 @@ Terminado (fases 0–7 de [diseno.md](diseno.md), sección 6):
 | T2 Prototipo jugable (escena, giros, agua que avanza, portada, niveles, poderes Giro automático, Fontanero y Presión) | ✅ |
 | T3 Ajustes (extremos rectos, fuentes y destinos en costados y dentro del tablero, Giro con candado) | ✅ |
 | T4 Contenido: repasar la curva de dificultad y el tamaño de casillas en Difícil y GOAT (tableros más altos 6×10 y 8×12, layout adaptable y color visible en destinos) | ✅ | |
-| **T5 Poderes y niveles especiales:** falta el poder **Válvula** (cierra una salida de una T; está definido en `config.ts` pero oculto en la pantalla) | **Siguiente** | |
-| T6 Pulido | Pendiente |
+| T5 Poderes y niveles especiales (Válvula descartada; niveles especiales ya implementados) | ✅ |
+| **T6 Pulido** | **Siguiente** | |
 
 **Notas para T4:**
 - En GOAT (8×10) las casillas quedan pequeñas: unos 34 px en el navegador del iPhone, algo más en la app instalada.

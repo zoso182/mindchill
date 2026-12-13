@@ -287,8 +287,27 @@ export class Scene {
     const filled = flow.filled.flatMap((f, k) => (f && !old?.filled[k] ? [k] : []));
     this.drawPorts(board, flow);
     this.drawMarks(board, flow);
+    // Animación de llegada cada vez que un destino se llena (o vuelve a recibir agua)
+    this.animateArrivals(board, flow, filled);
     const newBlocked = flow.blocked.filter((b) => !old?.blocked.some((o) => o.cell === b.cell && o.channel === b.channel)).length;
     return { wet: fresh.length, filled, blocked: newBlocked, delay };
+  }
+
+  /** Pulso visual en los destinos que acaban de recibir agua. */
+  private animateArrivals(board: Board, flow: Flow, newlyFilled: number[]): void {
+    const drains = this.ports.querySelectorAll('.tub-drain');
+    drains.forEach((el, i) => {
+      if (flow.filled[i]) {
+        el.animate(
+          [
+            { transform: 'scale(1)', filter: 'brightness(1)' },
+            { transform: 'scale(1.08)', filter: 'brightness(1.25)' },
+            { transform: 'scale(1)', filter: 'brightness(1)' },
+          ],
+          { duration: 480, easing: 'ease-out' }
+        );
+      }
+    });
   }
 
   /** Casilla bajo el dedo, o -1. */

@@ -324,7 +324,11 @@ function pot(g: SVGGElement, s: number, full: boolean, color = 'azul'){R_(g,-36*
 
 function washer(g: SVGGElement, s: number, full: boolean, color = 'azul'){R_(g,-30*s,-12*s,60*s,58*s,6*s,'#E3E1EA');R_(g,-30*s,-12*s,60*s,12*s,6*s,'#F4F3F8');R_(g,-30*s,-4*s,60*s,4*s,0,'#F4F3F8');
   R_(g,-24*s,-8*s,16*s,4*s,2*s,'#B9B6C3');C_(g,14*s,-6*s,3*s,'#86C764');C_(g,22*s,-6*s,3*s,'#B9B6C3');
-  C_(g,0,22*s,17*s,'#B9B6C3');C_(g,0,22*s,13*s,'#4E5B78');if(full){pth(g,`M${-13*s} ${24*s} Q${-6*s} ${19*s} 0 ${23*s} T${13*s} ${22*s} A${13*s} ${13*s} 0 0 1 ${-13*s} ${24*s}Z`,WATER[color][0]);
-  for(const [x,y,r] of [[-4,28,2.4],[5,30,1.8],[2,25,1.4],[-7,31,1.4]])C_(g,x*s,y*s,r*s,'rgba(255,255,255,.75)');}pth(g,`M${-8*s} ${14*s} A${10*s} ${10*s} 0 0 1 ${3*s} ${11*s}`,'none',{stroke:'rgba(255,255,255,.35)','stroke-width':2.4*s,'stroke-linecap':'round'});}
+  C_(g,0,22*s,17*s,'#B9B6C3');C_(g,0,22*s,13*s,'#4E5B78');if(full){
+    // Agua subiendo en el tambor
+    pth(g,`M${-13*s} ${28*s} Q${-6*s} ${22*s} 0 ${26*s} T${13*s} ${25*s} A${13*s} ${13*s} 0 0 1 ${-13*s} ${28*s}Z`,WATER[color][0]);
+    pth(g,`M${-11*s} ${26*s} Q${-4*s} ${21*s} 0 ${24*s} T${11*s} ${23*s} A${11*s} ${11*s} 0 0 1 ${-11*s} ${26*s}Z`,WATER[color][1] || WATER[color][0]);
+    for(const [x,y,r] of [[-4,29,2.2],[5,31,1.6],[2,26,1.2],[-7,32,1.2]])C_(g,x*s,y*s,r*s,'rgba(255,255,255,.8)');
+  }pth(g,`M${-8*s} ${14*s} A${10*s} ${10*s} 0 0 1 ${3*s} ${11*s}`,'none',{stroke:'rgba(255,255,255,.35)','stroke-width':2.4*s,'stroke-linecap':'round'});}
 
 export { bush, flower, daisy, leafP, R_, C_, pump, bowl, faucetWall, hydrant, faucetKitchen, boiler, sink, dogBowl, pot, washer };
