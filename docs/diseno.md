@@ -167,8 +167,8 @@ Girar tuberías para llevar el agua de cada fuente a su destino. Relajante: sin 
 | Fácil | 5×6 | 1 | Caminos más largos; a veces entrada o salida por un costado |
 | Medio | 5×6 o 5×7 | 1 | Casillas ocupadas; más costados y algún puerto dentro |
 | Avanzado | 6×7 | 2 | T: un color llega a dos destinos |
-| Difícil | 6×8 | 3 | Cruces y puentes |
-| GOAT | 8×10 | 5 | Muchos caminos que se cruzan, en todas direcciones |
+| Difícil | 6×10 | 3 | Cruces y puentes |
+| GOAT | 8×12 | 5 | Muchos caminos que se cruzan, en todas direcciones |
 
 **Dónde están fuentes y destinos.** Para que los caminos no vayan siempre en vertical, cada fuente puede ir arriba, en la mitad de arriba de un costado o en una casilla de dentro, y cada destino abajo, en la mitad de abajo de un costado o dentro. Cuanto más difícil, más a menudo (como mucho dos puertos dentro por nivel). Un puerto de dentro ocupa su casilla y se une a la tubería vecina por un lado.
 

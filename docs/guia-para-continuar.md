@@ -54,8 +54,8 @@ Terminado (fases 0–7 de [diseno.md](diseno.md), sección 6):
 | T1 Lógica y generador | ✅ |
 | T2 Prototipo jugable (escena, giros, agua que avanza, portada, niveles, poderes Giro automático, Fontanero y Presión) | ✅ |
 | T3 Ajustes (extremos rectos, fuentes y destinos en costados y dentro del tablero, Giro con candado) | ✅ |
-| **T4 Contenido:** repasar la curva de dificultad y el tamaño de casillas en Difícil y GOAT | **Siguiente** |
-| T5 Poderes y niveles especiales: falta el poder **Válvula** (cierra una salida de una T; está definido en `config.ts` pero oculto en la pantalla) | Pendiente |
+| T4 Contenido: repasar la curva de dificultad y el tamaño de casillas en Difícil y GOAT (tableros más altos 6×10 y 8×12, layout adaptable y color visible en destinos) | ✅ | |
+| **T5 Poderes y niveles especiales:** falta el poder **Válvula** (cierra una salida de una T; está definido en `config.ts` pero oculto en la pantalla) | **Siguiente** | |
 | T6 Pulido | Pendiente |
 
 **Notas para T4:**

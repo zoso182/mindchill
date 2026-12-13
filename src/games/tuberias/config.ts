@@ -53,8 +53,8 @@ export const DIFFICULTIES: readonly Difficulty[] = [
   { ...BASE.facil, sizes: [[5, 6]], colors: 1, branches: [0, 0], obstacles: [0, 1], path: [0.5, 0.75], bridges: 0, crosses: false, fillers: { recta: 1, curva: 2 }, ports: { side: 0.15, inside: 0 } },
   { ...BASE.medio, sizes: [[5, 6], [5, 7]], colors: 1, branches: [0, 0], obstacles: [2, 4], path: [0.55, 0.8], bridges: 0, crosses: false, fillers: { recta: 1, curva: 2 }, ports: { side: 0.35, inside: 0.1 } },
   { ...BASE.avanzado, sizes: [[6, 7]], colors: 2, branches: [1, 1], obstacles: [1, 3], path: [0.6, 0.85], bridges: 0, crosses: false, fillers: { recta: 2, curva: 3, t: 1 }, ports: { side: 0.35, inside: 0.25 } },
-  { ...BASE.dificil, sizes: [[6, 8]], colors: 3, branches: [1, 2], obstacles: [2, 4], path: [0.6, 0.85], bridges: 1, crosses: true, fillers: { recta: 2, curva: 3, t: 1 }, ports: { side: 0.35, inside: 0.3 } },
-  { ...BASE.goat, sizes: [[8, 10]], colors: 5, branches: [0, 1], obstacles: [2, 4], path: [0.55, 0.8], bridges: 2, crosses: true, fillers: { recta: 2, curva: 3, t: 1, cruce: 0.3 }, ports: { side: 0.35, inside: 0.35 } },
+  { ...BASE.dificil, sizes: [[6, 10]], colors: 3, branches: [1, 2], obstacles: [2, 4], path: [0.6, 0.85], bridges: 1, crosses: true, fillers: { recta: 2, curva: 3, t: 1 }, ports: { side: 0.35, inside: 0.3 } },
+  { ...BASE.goat, sizes: [[8, 12]], colors: 5, branches: [0, 1], obstacles: [2, 4], path: [0.55, 0.8], bridges: 2, crosses: true, fillers: { recta: 2, curva: 3, t: 1, cruce: 0.3 }, ports: { side: 0.35, inside: 0.35 } },
 ];
 
 /**
@@ -70,7 +70,7 @@ export type SpecialId = keyof typeof SPECIALS;
 
 /** "Gran red": tablero grande, un solo color, varios destinos alimentados por T. */
 export const BIG_NETWORK: Pick<Difficulty, 'sizes' | 'colors' | 'branches' | 'path' | 'crosses'> = {
-  sizes: [[8, 10]],
+  sizes: [[8, 12]],
   colors: 1,
   branches: [3, 4],
   path: [0.3, 0.45],

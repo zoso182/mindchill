@@ -58,7 +58,10 @@ export class Scene {
     this.side = lateral ? 50 : 20;
     this.cell = Math.min((SW - 2 * this.side) / this.cols, (this.SH - WALL - BOTTOM) / this.rows, 66);
     this.bx = (SW - this.cols * this.cell) / 2;
-    this.by = Math.max(WALL, this.SH - BOTTOM - this.rows * this.cell);
+    const hasTop = board.sources.some(p => !p.inside && p.side === N);
+    const extra = Math.max(0, this.SH - 680);
+    const minBy = hasTop ? Math.max(100, WALL - extra * 0.35) : WALL;
+    this.by = Math.max(minBy, this.SH - BOTTOM - this.rows * this.cell);
     this.root.setAttribute('viewBox', `0 0 ${SW} ${this.SH}`);
     this.root.replaceChildren();
     const clip = svg('clipPath', { id: 'tub-clip' }, this.root);
@@ -202,13 +205,13 @@ export class Scene {
       const full = flow.filled[k];
       if (p.side === S) {
         const x = this.bx + (p.x + 0.5) * c;
-        this.stub(g, x, yb - 4, x, yb + 26 * sd, full ? p.color : null);
+        this.stub(g, x, yb - 4, x, yb + 26 * sd, p.color);
         sc.dst(el('g', { transform: `translate(${x} ${yb + 38 * sd})`, class: full ? 'tub-drain full' : 'tub-drain' }, g), sd, full, p.color, compact);
         // Con varios colores, una gotita indica de qué color es cada destino.
         this.dropMark(g, x, yb + 68 * sd, p.color);
       } else {
         const l = lateral(p);
-        this.stub(g, l.x, l.y, l.x0, l.y, full ? p.color : null);
+        this.stub(g, l.x, l.y, l.x0, l.y, p.color);
         sc.dst(el('g', { transform: `translate(${l.x} ${l.y + 2})`, class: full ? 'tub-drain full' : 'tub-drain' }, g), slDrain, full, p.color, true);
         this.dropMark(g, l.x, l.y + 28 * slDrain, p.color, 0.9);
       }
