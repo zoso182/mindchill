@@ -64,12 +64,15 @@ export function drawBall(parent: SVGElement, cx: number, cy: number, r: number, 
   return g;
 }
 
-export function drawLock(parent: SVGElement, cx: number, cy: number, key: number): void {
-  const hex = ballHex(key);
+/** Candado oscuro, para que se lea encima de una tapa de color. */
+export function drawLock(parent: SVGElement, cx: number, cy: number): void {
   svg('path', {
-    d: `M${cx - 4.2} ${cy - 1} v-2.8 a4.2 4.2 0 0 1 8.4 0 v2.8`,
-    fill: 'none', stroke: '#E9EDF3', 'stroke-width': 2.4, 'stroke-linecap': 'round',
+    d: `M${cx - 5.6} ${cy - 1.2} v-3.8 a5.6 5.6 0 0 1 11.2 0 v3.8`,
+    fill: 'none', stroke: '#F7F9FC', 'stroke-width': 2.7, 'stroke-linecap': 'round',
   }, parent);
-  svg('rect', { x: cx - 7, y: cy - 1, width: 14, height: 11, rx: 3.2, fill: hex, stroke: mix(hex, 0.35, 'k'), 'stroke-width': 1.3 }, parent);
-  svg('circle', { cx, cy: cy + 4.5, r: 1.7, fill: mix(hex, 0.55, 'k') }, parent);
+  svg('rect', {
+    x: cx - 9.2, y: cy - 1.2, width: 18.4, height: 14.5, rx: 3.8,
+    fill: '#1B2330', stroke: '#F7F9FC', 'stroke-width': 1.3,
+  }, parent);
+  svg('circle', { cx, cy: cy + 6, r: 2, fill: '#F7F9FC' }, parent);
 }

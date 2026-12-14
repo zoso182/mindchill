@@ -69,6 +69,11 @@ export function measure(width: number, height: number, count: number, capacity: 
   return { width, height, ball, tube, gap, ballGap: BALL_GAP, pad: PAD, rows, boxes, shelves };
 }
 
+/** Centro de la bolita flotando justo encima de la boca del tubo. */
+export function hoverCenter(box: TubeBox, ball: number): { x: number; y: number } {
+  return { x: box.x + box.w / 2, y: box.y - ball / 2 - 16 };
+}
+
 /** Centro de la bolita `slot` (0 = la de abajo). */
 export function ballCenter(box: TubeBox, ball: number, slot: number): { x: number; y: number } {
   const r = ball / 2;

@@ -213,7 +213,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .power-hueco { --pc: var(--pw-hueco); }
 .power-grua { --pc: var(--pw-grua); }
 .power-ordenar { --pc: var(--pw-ordenar); }
-.power-rellenar { --pc: var(--pw-rellenar); }
+.power-rellenar, .power-guia { --pc: var(--pw-rellenar); }
 .power-iman { --pc: var(--pw-iman); }
 .power-revelar { --pc: var(--pw-revelar); }
 .power-giro, .power-tubo { --pc: var(--pw-giro); }
@@ -404,6 +404,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .bol-scene .bol-lock.shake { transform-box: fill-box; transform-origin: center; animation: bol-shake 0.4s ease-in-out; }
 .bol-scene .bol-key { animation: bol-key 0.7s ease-in-out 2; }
 .bol-scene .bol-hint { animation: bol-hint 0.9s ease-in-out infinite alternate; }
+.bol-scene .bol-flyer { pointer-events: none; }
+.guia-note { top: auto; bottom: 10px; background: var(--pw-rellenar); color: #1e222a; }
 @keyframes bol-hop {
   0% { transform: translateY(0); }
   40% { transform: translateY(-9px); }

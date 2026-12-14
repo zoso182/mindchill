@@ -2,14 +2,23 @@ import { svg } from '../../../ui/svg';
 import { isComplete, isOpen } from '../logic/rules';
 import type { Tube } from '../logic/types';
 import { ballHex, ballName, drawBall, drawLock, mix, sparkle } from './art';
-import { ballCenter, measure, type Layout } from './layout';
+import { ballCenter, hoverCenter, measure, type Layout } from './layout';
+
+export interface Point {
+  x: number;
+  y: number;
+}
 
 export interface SceneView {
   tubes: readonly Tube[];
   capacity: number;
   /** Tubo con la bolita de arriba levantada. */
   lift: number | null;
-  /** Destinos válidos, en verde. */
+  /** No dibujar la bolita flotante: la está moviendo un vuelo. */
+  hideLift: boolean;
+  /** No dibujar la bolita de arriba de este tubo: va en el vuelo. */
+  hideTop: number | null;
+  /** Destinos válidos, en verde. Solo con la Guía activa. */
   targets: readonly number[];
   hint: number | null;
   /** Tubo que acaba de llenarse: las bolitas dan un saltito. */
@@ -18,8 +27,6 @@ export interface SceneView {
   shake: number | null;
   /** Se señalan las bolitas de este color (la llave de un candado). */
   key: number | null;
-  /** La bolita que acaba de caer, para animarla desde su sitio anterior. */
-  flight: { from: number; to: number; lifted: boolean } | null;
 }
 
 /**
@@ -32,6 +39,9 @@ export class Scene {
   private width = 370;
   private height = 640;
   private layout: Layout = measure(370, 640, 5, 4);
+  private anchors = new Map<string, Point>();
+  private slideNext = false;
+  private paintedTubes = 0;
 
   constructor() {
     this.root = svg('svg', { class: 'scene bol-scene', role: 'img' });
@@ -57,6 +67,68 @@ export class Scene {
     this.paint();
   }
 
+  /** La próxima vez que se dibuje, las bolitas se deslizan desde donde estaban (Tubo extra). */
+  armSlide(): void {
+    this.slideNext = true;
+  }
+
+  slotPose(index: number, slot: number): Point {
+    return ballCenter(this.layout.boxes[index], this.layout.ball, slot);
+  }
+
+  hoverPose(index: number): Point {
+    return hoverCenter(this.layout.boxes[index], this.layout.ball);
+  }
+
+  /**
+   * Lleva una bolita de un punto a otro, por encima de los tubos.
+   * Con `drop`, baja al final. Con `shake`, niega de lado a lado al llegar.
+   */
+  async glide(opts: { color: number; hidden?: boolean; from: Point; to: Point; over?: Point; drop?: boolean; shake?: boolean }): Promise<void> {
+    if (reduced()) return;
+    const r = this.layout.ball / 2;
+    const layer = svg('g', { class: 'bol-flyer' }, this.root);
+    svg('circle', { cx: 0, cy: 0, r: r + 8, fill: ballHex(opts.color), 'fill-opacity': 0.16 }, layer);
+    drawBall(layer, 0, 0, r, opts.color, opts.hidden);
+    const at = (p: Point) => `translate(${p.x}px, ${p.y}px)`;
+    const move = (from: Point, to: Point, duration: number, easing: string) => {
+      if (Math.hypot(to.x - from.x, to.y - from.y) <= 1.5) return Promise.resolve();
+      return layer.animate(
+        [{ transform: at(from) }, { transform: at(to) }],
+        { duration, easing, fill: 'forwards' },
+      ).finished.then(() => undefined);
+    };
+    layer.style.transform = at(opts.from);
+    const above = opts.over ?? (opts.drop ? { x: opts.to.x, y: opts.from.y } : opts.to);
+    const laneY = Math.min(opts.from.y, above.y);
+    const corner = { x: opts.from.x, y: laneY };
+    const across = { x: above.x, y: laneY };
+    try {
+      await move(opts.from, corner, 130, 'cubic-bezier(.2,.7,.2,1)');
+      const dx = Math.abs(across.x - corner.x);
+      await move(corner, across, Math.max(150, Math.min(300, 110 + dx * 0.5)), 'cubic-bezier(.22,.8,.3,1)');
+      await move(across, above, 120, 'cubic-bezier(.3,.7,.3,1)');
+      if (opts.shake) {
+        const base = at(above);
+        await layer.animate(
+          [
+            { transform: `${base} translateX(0px)`, offset: 0 },
+            { transform: `${base} translateX(-10px)`, offset: 0.18 },
+            { transform: `${base} translateX(10px)`, offset: 0.42 },
+            { transform: `${base} translateX(-7px)`, offset: 0.66 },
+            { transform: `${base} translateX(5px)`, offset: 0.84 },
+            { transform: `${base} translateX(0px)`, offset: 1 },
+          ],
+          { duration: 360, easing: 'ease-in-out', fill: 'forwards' },
+        ).finished;
+      }
+      if (opts.drop) await move(above, opts.to, 190, 'cubic-bezier(.45,0,.8,1)');
+    } catch {
+      // Si se cancela la animación, el dibujo siguiente deja la bolita en su sitio.
+    }
+    layer.remove();
+  }
+
   tubeAt(target: EventTarget | null): number {
     const node = target instanceof Element ? target.closest('[data-tube]') : null;
     if (!node) return -1;
@@ -67,7 +139,12 @@ export class Scene {
   private paint(): void {
     const view = this.view;
     if (!view) return;
-    const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduce = reduced();
+    const slide = this.slideNext && !reduce;
+    const previous = this.anchors;
+    const oldCount = this.paintedTubes;
+    this.anchors = new Map();
+    this.slideNext = false;
     this.layout = measure(this.width, this.height, view.tubes.length, view.capacity);
     this.root.setAttribute('viewBox', `0 0 ${this.width} ${this.height}`);
     this.root.replaceChildren();
@@ -85,10 +162,20 @@ export class Scene {
     }
     lamp(g, this.width);
     for (const y of this.layout.shelves) shelf(g, y, this.width);
-    view.tubes.forEach((tube, index) => this.tube(g, view, index, tube, reduce));
+    view.tubes.forEach((tube, index) => this.tube(g, view, index, tube, reduce, slide, previous, oldCount));
+    this.paintedTubes = view.tubes.length;
   }
 
-  private tube(g: SVGElement, view: SceneView, index: number, tube: Tube, reduce: boolean): void {
+  private tube(
+    g: SVGElement,
+    view: SceneView,
+    index: number,
+    tube: Tube,
+    reduce: boolean,
+    slide: boolean,
+    previous: Map<string, Point>,
+    oldCount: number,
+  ): void {
     const box = this.layout.boxes[index];
     const { ball, pad } = this.layout;
     const r = ball / 2;
@@ -98,6 +185,9 @@ export class Scene {
     const target = view.targets.includes(index);
     const lifted = view.lift === index;
     const group = svg('g', { 'data-tube': index, role: 'button', 'aria-label': label(tube, index, view.capacity, locked) }, g);
+    if (slide && index >= oldCount) {
+      group.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+    }
     const path = `M${box.x} ${box.y} V${box.y + box.h - box.w / 2} A${box.w / 2} ${box.w / 2} 0 0 0 ${box.x + box.w} ${box.y + box.h - box.w / 2} V${box.y}`;
     svg('path', { d: `${path}Z`, fill: '#000', 'fill-opacity': 0.22, transform: 'translate(3 4)' }, group);
     svg('path', { d: `${path}Z`, fill: locked ? '#9AA3B2' : '#fff', 'fill-opacity': locked ? 0.16 : 0.09 }, group);
@@ -116,32 +206,27 @@ export class Scene {
 
     tube.balls.forEach((color, slot) => {
       const top = slot === tube.balls.length - 1;
-      if (lifted && top) return;
+      if ((lifted || view.hideTop === index) && top) return;
       const at = ballCenter(box, ball, slot);
+      this.anchors.set(`${index}:${slot}`, at);
       const hidden = tube.covered && !top;
       const piece = drawBall(group, at.x, at.y, r, color, hidden);
       if (locked) piece.setAttribute('opacity', '0.62');
       if (view.key !== null && color === view.key && !hidden) piece.setAttribute('class', 'bol-ball bol-key');
       if (view.hop === index && !reduce) piece.style.animationDelay = `${slot * 0.07}s`;
       if (view.hop === index) piece.classList.add('bol-hop');
-      const flying = view.flight?.to === index && top;
-      if (flying && view.flight && !reduce) {
-        const fromBox = this.layout.boxes[view.flight.from];
-        const source = view.tubes[view.flight.from];
-        const start = view.flight.lifted
-          ? { x: fromBox.x + fromBox.w / 2, y: fromBox.y - r - 14 }
-          : ballCenter(fromBox, ball, source.balls.length);
+      const was = previous.get(`${index}:${slot}`);
+      if (slide && was && (was.x !== at.x || was.y !== at.y)) {
         piece.animate(
-          [{ transform: `translate(${start.x - at.x}px, ${start.y - at.y}px)` }, { transform: 'translate(0, 0)' }],
-          { duration: 230, easing: 'cubic-bezier(.2,.75,.3,1)' },
+          [{ transform: `translate(${was.x - at.x}px, ${was.y - at.y}px)` }, { transform: 'translate(0px, 0px)' }],
+          { duration: 280, easing: 'cubic-bezier(.22,.8,.3,1)' },
         );
       }
     });
 
-    if (lifted && tube.balls.length) {
+    if (lifted && !view.hideLift && tube.balls.length) {
       const color = tube.balls[tube.balls.length - 1];
-      const cx = box.x + box.w / 2;
-      const cy = box.y - r - 14;
+      const { x: cx, y: cy } = hoverCenter(box, ball);
       svg('ellipse', { cx, cy: box.y + 4, rx: r * 0.7, ry: 3, fill: '#000', 'fill-opacity': 0.25 }, group);
       svg('circle', { cx, cy, r: r + 9, fill: ballHex(color), 'fill-opacity': 0.18 }, group);
       svg('circle', { cx, cy, r: r + 4.5, fill: ballHex(color), 'fill-opacity': 0.22 }, group);
@@ -149,16 +234,17 @@ export class Scene {
     }
 
     if (locked && tube.lock !== null) {
+      const hex = ballHex(tube.lock);
       const plate = svg('g', { class: view.shake === index ? 'bol-lock shake' : 'bol-lock' }, group);
       svg('rect', {
-        x: box.x - 5, y: box.y - 24, width: box.w + 10, height: 26, rx: 9,
-        fill: '#7B8594', stroke: '#5B6472', 'stroke-width': 1.5,
+        x: box.x - 4, y: box.y - 22, width: box.w + 8, height: 28, rx: 9,
+        fill: hex, stroke: mix(hex, 0.4, 'k'), 'stroke-width': 1.6,
       }, plate);
-      svg('rect', { x: box.x - 5, y: box.y - 24, width: box.w + 10, height: 6, rx: 3, fill: '#fff', 'fill-opacity': 0.25 }, plate);
-      drawLock(plate, box.x + box.w / 2, box.y - 16, tube.lock);
+      svg('rect', { x: box.x - 4, y: box.y - 22, width: box.w + 8, height: 8, rx: 4, fill: '#fff', 'fill-opacity': 0.34 }, plate);
+      drawLock(plate, box.x + box.w / 2, box.y - 8);
     }
 
-    if (done) {
+    if (done && !locked) {
       const hex = ballHex(tube.balls[0]);
       svg('rect', {
         x: box.x - 4, y: box.y - 9, width: box.w + 8, height: 10, rx: 5,
@@ -168,6 +254,10 @@ export class Scene {
       sparkle(group, box.x - 4, box.y + 16, 4.5, 0.7);
     }
   }
+}
+
+function reduced(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 function label(tube: Tube, index: number, capacity: number, locked: boolean): string {

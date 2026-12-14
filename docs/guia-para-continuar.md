@@ -90,6 +90,7 @@ Jugable (B0 a B6). La ficha está en [diseno.md](diseno.md), sección 3.7. Hay q
 - El progreso se guarda en `mindchill:bolitas:`.
 - La barra de arriba y la barra de poderes no cambian de forma ni de estilo. Solo cambia lo que dicen: iconos, números y color de cada poder, reutilizando las clases que ya existen.
 - El grafito se aclara (`#B4BCCE`) y lleva borde claro: el `#4A4F5C` de Coches no se ve sobre la pared oscura. Ese cambio es solo de Bolitas.
+- La Guía (nivel 12) marca en verde los tubos válidos durante 10 segundos. Sin ella, no hay marca verde. La tapa de un tubo cerrado va entera del color que lo abre.
 
 ## 5. Cómo está hecho
 
