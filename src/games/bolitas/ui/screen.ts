@@ -666,9 +666,15 @@ export class PlayScreen {
         const color = leaving?.balls[leaving.balls.length - 1];
         if (color === undefined) break;
         const next = cloneTubes(visual);
+        const landing = next[move.from];
+        const mark = next[move.to].hidden?.pop();
         const ball = next[move.to].balls.pop();
-        if (ball === undefined) break;
-        next[move.from].balls.push(ball);
+        if (!landing || ball === undefined) break;
+        landing.balls.push(ball);
+        if (mark !== undefined) {
+          if (!landing.hidden) landing.hidden = landing.balls.slice(0, -1).map(() => false);
+          landing.hidden.push(mark);
+        }
         this.hideTop = move.to;
         this.render(visual);
         await this.scene.glide({

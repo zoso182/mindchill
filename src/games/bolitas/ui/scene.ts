@@ -1,5 +1,5 @@
 import { svg } from '../../../ui/svg';
-import { isComplete, isOpen } from '../logic/rules';
+import { ballHidden, isComplete, isOpen } from '../logic/rules';
 import type { Tube } from '../logic/types';
 import { ballHex, ballName, drawBall, drawLock, mix, sparkle } from './art';
 import { ballCenter, hoverCenter, measure, type Layout } from './layout';
@@ -102,7 +102,7 @@ export class Scene {
     const corner = { x: opts.from.x, y: laneY };
     const across = { x: above.x, y: laneY };
     place(opts.from);
-    await slide(opts.from, corner, pace(140), easeOut);
+    await slide(opts.from, corner, pace(320), easeOut);
     const dx = Math.abs(across.x - corner.x);
     await slide(corner, across, pace(Math.max(160, Math.min(320, 120 + dx * 0.5))), easeInOut);
     await slide(across, above, pace(120), easeOut);
@@ -202,7 +202,7 @@ export class Scene {
       if ((lifted || view.hideTop === index) && top) return;
       const at = ballCenter(box, ball, slot);
       this.anchors.set(`${index}:${slot}`, at);
-      const hidden = tube.covered && !top;
+      const hidden = ballHidden(tube, slot);
       const piece = drawBall(group, at.x, at.y, r, color, hidden);
       if (locked) piece.setAttribute('opacity', '0.62');
       if (view.key !== null && color === view.key && !hidden) piece.setAttribute('class', 'bol-ball bol-key');

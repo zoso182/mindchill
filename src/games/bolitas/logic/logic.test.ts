@@ -47,6 +47,21 @@ describe('reglas de Bolitas', () => {
     expect(ballHidden(tube([0, 1, 2]), 0)).toBe(false);
   });
 
+  it('una bolita ya vista no vuelve a ser ? aunque la tapen o la muevan', () => {
+    const covered = tube([0, 10], null, true);
+    covered.hidden = [true, false];
+    const donor = tube([10]);
+    donor.hidden = [false];
+    const empty = tube([]);
+    empty.hidden = [];
+    expect(pour([covered, donor, empty], 1, 0, 4)).toBe(true);
+    expect(covered.balls).toEqual([0, 10, 10]);
+    expect(ballHidden(covered, 1)).toBe(false);
+    expect(pour([covered, donor, empty], 0, 2, 4)).toBe(true);
+    expect(ballHidden(empty, 0)).toBe(false);
+    expect(ballHidden(covered, 1)).toBe(false);
+  });
+
   it('se gana cuando cada color llena un tubo', () => {
     expect(isWon([tube([0, 0]), tube([1, 1]), tube([])], 2, 2)).toBe(true);
     expect(isWon([tube([0]), tube([0]), tube([1, 1])], 2, 2)).toBe(false);
@@ -76,6 +91,35 @@ describe('partida', () => {
     again.reveal(0);
     expect(again.restart().sort()).toEqual(['tubo']);
     expect(again.tubes).toHaveLength(4);
+  });
+
+  it('una bolita vista sigue vista al taparla y al deshacer una jugada posterior', () => {
+    const covered = tube([0, 10, 10], null, true);
+    covered.hidden = [true, true, false];
+    const empty = tube([]);
+    empty.hidden = [];
+    const extra = tube([10]);
+    extra.hidden = [false];
+    const play = new Session({
+      number: 13,
+      difficulty: DIFFICULTIES[3],
+      capacity: 4,
+      colors: 2,
+      tubes: [covered, empty, extra],
+      solution: [],
+    });
+    expect(play.pour(0, 1)).toBe(true);
+    expect(ballHidden(play.tubes[0], 1)).toBe(false);
+    expect(play.pour(2, 0)).toBe(true);
+    expect(ballHidden(play.tubes[0], 1)).toBe(false);
+    play.undo();
+    expect(ballHidden(play.tubes[0], 1)).toBe(false);
+    play.undo();
+    expect(ballHidden(play.tubes[0], 1)).toBe(true);
+    expect(play.reveal(0)).toBe(true);
+    expect(play.tubes[0].hidden?.every((flag) => !flag)).toBe(true);
+    play.undo();
+    expect(ballHidden(play.tubes[0], 0)).toBe(true);
   });
 
   it('3 Bolitas sigue la solución y deshacerla la devuelve entera', () => {

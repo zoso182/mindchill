@@ -234,7 +234,7 @@ El total de tubos incluye los vacíos. Los candados y los tubos tapados son tubo
 En el teléfono los tubos se reparten en un estante (hasta 7) o en dos. El tubo mide al menos 40 px y la bolita ronda los 30 px, para que se lean bien en iPhone y en Android.
 
 - **Candado:** el tubo no se puede usar hasta completar un tubo del color del candado. La tapa entera que cierra el tubo va de ese color, y encima hay un candado oscuro para que se lea de un vistazo. Igual que la llave y el candado de Coches. Tocarlo lo sacude y dice el color.
-- **Tubo tapado:** solo se ve la bolita de arriba; las demás son grises con «?». Una bolita se ve cuando llega arriba. El poder Descubrir muestra todas las de un tubo de golpe.
+- **Tubo tapado:** al empezar solo se ve la bolita de arriba; las demás son grises con «?». Cuando una bolita se ve (al llegar arriba, o con Descubrir), se queda vista el resto del nivel: aunque le pongan otra encima, la muevan, o deshagan una jugada posterior. Deshacer justo el movimiento que la descubrió la vuelve a tapar, como al deshacer en Coches un coche que acababa de verse.
 - **Grafito** (`#4A4F5C`) casi desaparece sobre la pared oscura. En Bolitas se aclara a `#B4BCCE` y lleva un borde claro.
 
 Los colores son los doce de la colección, en el mismo orden (del coral al grafito).

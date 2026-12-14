@@ -149,6 +149,7 @@ export class Session {
     if (this.won || !tube?.covered) return false;
     this.push('descubrir');
     tube.covered = false;
+    tube.hidden = tube.balls.map(() => false);
     return true;
   }
 
