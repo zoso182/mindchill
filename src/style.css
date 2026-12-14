@@ -216,9 +216,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .power-rellenar { --pc: var(--pw-rellenar); }
 .power-iman { --pc: var(--pw-iman); }
 .power-revelar { --pc: var(--pw-revelar); }
-.power-giro { --pc: var(--pw-giro); }
-.power-fontanero { --pc: var(--pw-fontanero); }
-.power-presion { --pc: var(--pw-presion); }
+.power-giro, .power-tubo { --pc: var(--pw-giro); }
+.power-fontanero, .power-bolitas { --pc: var(--pw-fontanero); }
+.power-presion, .power-descubrir { --pc: var(--pw-presion); }
 .power-valvula { --pc: var(--pw-valvula); }
 .scene { width: 100%; height: 100%; max-width: 520px; display: block; touch-action: none; -webkit-touch-callout: none; }
 
@@ -395,4 +395,28 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @keyframes tub-hint { from { opacity: 0.35; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .tub-scene .tub-drop, .tub-scene .tub-warn, .tub-scene .tub-hint { animation: none; opacity: 1; }
+}
+
+/* ——— Bolitas: solo la escena. La barra de arriba y la de poderes no cambian. ——— */
+.bol-scene .bol-ball { transform-box: fill-box; transform-origin: center; }
+.bol-scene .bol-hop { animation: bol-hop 0.42s ease-in-out both; }
+.bol-scene .bol-spark { transform-box: fill-box; transform-origin: center; animation: bol-spark 1.1s ease-in-out infinite alternate; }
+.bol-scene .bol-lock.shake { transform-box: fill-box; transform-origin: center; animation: bol-shake 0.4s ease-in-out; }
+.bol-scene .bol-key { animation: bol-key 0.7s ease-in-out 2; }
+.bol-scene .bol-hint { animation: bol-hint 0.9s ease-in-out infinite alternate; }
+@keyframes bol-hop {
+  0% { transform: translateY(0); }
+  40% { transform: translateY(-9px); }
+  100% { transform: translateY(0); }
+}
+@keyframes bol-spark { from { opacity: 0.4; } to { opacity: 1; } }
+@keyframes bol-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
+}
+@keyframes bol-key { 50% { opacity: 0.35; } }
+@keyframes bol-hint { from { stroke-opacity: 0.45; } to { stroke-opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .bol-scene .bol-hop, .bol-scene .bol-spark, .bol-scene .bol-lock.shake, .bol-scene .bol-key, .bol-scene .bol-hint { animation: none; }
 }

@@ -100,6 +100,11 @@ export class Session {
     return used;
   }
 
+  /** ¿Queda algún movimiento? Sirve para activar el botón, sin buscar la solución. */
+  hasMove(): boolean {
+    return !this.won && legalMoves(this.tubes, this.level.capacity).length > 0;
+  }
+
   /** La siguiente jugada que conviene (la de la solución, o una que ordena). */
   hint(): Move | null {
     return this.nextMoves(1)[0] ?? null;

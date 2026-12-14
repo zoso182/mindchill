@@ -4,10 +4,9 @@ const PLAY = `<svg viewBox="0 0 24 24" aria-hidden="true" class="ico fill"><path
 const OPTIONS = `<svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M14 4v6M8 14v6"/></svg>`;
 const GRID = `<svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>`;
 
-/** Formas de los puzzles que vendrán: solo una pista visual, sin nombre aún. */
+/** Forma del puzzle que vendrá: solo una pista visual, sin nombre aún. */
 const SOON = [
   `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="8" width="22" height="22" rx="6" fill="#F2C7B6"/><rect x="34" y="8" width="22" height="22" rx="6" fill="#C9DAEC"/><rect x="8" y="34" width="22" height="22" rx="6" fill="#C7E2D1"/><rect x="34" y="34" width="22" height="22" rx="6" fill="#F3DFB2"/></svg>`,
-  `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="22" cy="24" r="12" fill="#D6CEEE"/><circle cx="42" cy="24" r="12" fill="#F2C7B6"/><circle cx="32" cy="42" r="12" fill="#C7E2D1"/></svg>`,
 ];
 
 /** Portada de MindChill: el puzzle destacado con su progreso, y los que vendrán. */
