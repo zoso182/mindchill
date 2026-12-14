@@ -407,8 +407,8 @@ src/
 | T5 | Tuberías · poderes y niveles especiales. La Válvula queda definida y no se muestra | ✅ |
 | T6 | Tuberías · pulido. El puzzle se cierra aquí | ✅ |
 | B0 | Bolitas · diseño: reglas, dificultades, candados, tubos tapados, poderes y aspecto de los bocetos | ✅ |
-| B1 | Bolitas · lógica: movimiento, generador al revés con solución garantizada, candados, tubos tapados y poderes; con pruebas | Siguiente |
-| B2 | Bolitas · prototipo jugable: escena, toque para levantar y verter, pantalla de nivel, portada y registro | |
+| B1 | Bolitas · lógica: movimiento, generador al revés con solución garantizada, candados, tubos tapados y poderes; con pruebas | ✅ |
+| B2 | Bolitas · prototipo jugable: escena, toque para levantar y verter, pantalla de nivel, portada y registro | Siguiente |
 | B3 | Bolitas · poderes que aparecen poco a poco, con su explicación la primera vez | |
 | B4 | Bolitas · tubos con candado y tubos tapados | |
 | B5 | Bolitas · curva de dificultad y colores en Difícil y GOAT (grafito más claro) | |
