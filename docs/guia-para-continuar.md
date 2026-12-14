@@ -12,7 +12,7 @@ Esta guía es para quien retome MindChill: otra herramienta de IA o una persona.
 - **Puzzles:**
   - **Coches:** terminado.
   - **Tuberías:** terminado (T0 a T6).
-  - **Bolitas:** el puzzle en curso.
+  - **Bolitas:** jugable.
   - La portada deja una tarjeta de "Próximamente" cuando Bolitas ya está en el menú.
 
 ## 2. Cómo trabajar con la dueña o dueño del proyecto
@@ -73,17 +73,17 @@ Terminada (T0 a T6). No se sigue trabajando en ella.
 
 ### Bolitas
 
-El puzzle en curso. La ficha está en [diseno.md](diseno.md), sección 3.7. Hay que ordenar bolitas de colores en tubos de vidrio.
+Jugable (B0 a B6). La ficha está en [diseno.md](diseno.md), sección 3.7. Hay que ordenar bolitas de colores en tubos de vidrio.
 
 | Fase | Estado |
 |---|---|
 | B0 Diseño | ✅ |
 | B1 Lógica y generador | ✅ |
-| **B2 Prototipo jugable (escena, toque, portada, niveles)** | **Siguiente** |
-| B3 Poderes que aparecen poco a poco | Pendiente |
-| B4 Candados y tubos tapados | Pendiente |
-| B5 Curva de dificultad y colores de Difícil y GOAT | Pendiente |
-| B6 Pulido y animaciones | Pendiente |
+| B2 Prototipo jugable (escena, toque, portada, niveles) | ✅ |
+| B3 Poderes que aparecen poco a poco | ✅ |
+| B4 Candados y tubos tapados | ✅ |
+| B5 Curva de dificultad y colores de Difícil y GOAT | ✅ |
+| B6 Pulido y animaciones | ✅ |
 
 **Cuidados propios de Bolitas:**
 - Sal propia del generador. No cambiar las semillas ni las claves `mindchill:` de Coches ni de Tuberías.
@@ -141,4 +141,4 @@ npm run build    # comprueba tipos y genera dist/
 
 Copia esto al empezar la conversación, después de darle acceso al repositorio:
 
-> Vas a continuar mi proyecto MindChill, una colección de puzzles para el móvil (PWA con Vite + TypeScript). El código está en https://github.com/zoso182/mindchill. Antes de hacer nada, lee `docs/guia-para-continuar.md` y `docs/diseno.md`: ahí están las reglas del proyecto, el estado actual y las decisiones de diseño ya tomadas. Háblame en español y con palabras sencillas (soy diseñador/a gráfico/a). Si algo no está claro, pregúntame antes de rehacer código. Muéstrame capturas en tamaño iPhone de cada cambio visual. Coches y Tuberías están terminados. El puzzle en curso es Bolitas.
+> Vas a continuar mi proyecto MindChill, una colección de puzzles para el móvil (PWA con Vite + TypeScript). El código está en https://github.com/zoso182/mindchill. Antes de hacer nada, lee `docs/guia-para-continuar.md` y `docs/diseno.md`: ahí están las reglas del proyecto, el estado actual y las decisiones de diseño ya tomadas. Háblame en español y con palabras sencillas (soy diseñador/a gráfico/a). Si algo no está claro, pregúntame antes de rehacer código. Muéstrame capturas en tamaño iPhone de cada cambio visual. Coches, Tuberías y Bolitas están en el juego.

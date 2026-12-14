@@ -19,6 +19,8 @@ export interface LevelsSource<P extends string> {
   specialName(level: number): string | null;
   /** Ambiente del nivel (se muestra en "Continuar"). */
   placeName(level: number): string;
+  /** Si es falso, no se menciona el nivel especial: este puzzle no los tiene. */
+  showSpecials?: boolean;
   powers: { id: P; name: string; icon: string; count: number }[];
 }
 
@@ -73,7 +75,7 @@ export function renderLevels<P extends string>(root: HTMLElement, ctx: GameConte
       </div>
 
       <h2 class="section-title">Todos los niveles</h2>
-      <p class="section-note">Repite cualquiera para batir tu récord. ${ICON.special} = nivel especial.</p>
+      <p class="section-note">Repite cualquiera para batir tu récord.${src.showSpecials === false ? '' : ` ${ICON.special} = nivel especial.`}</p>
       <div class="level-grid">
         ${Array.from({ length: top + PREVIEW_LOCKED }, (_, i) => tile(i + 1)).join('')}
       </div>
