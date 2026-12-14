@@ -33,13 +33,17 @@ describe('generador de Bolitas', () => {
           expect(new Set(tube.balls).size, `candado del nivel ${level.number}`).toBeGreaterThan(1);
           expect(tube.covered).toBe(false);
         }
-        if (tube.covered) expect(tube.balls.length).toBeGreaterThan(1);
+        if (tube.covered) {
+          expect(tube.balls.length).toBeGreaterThan(1);
+          expect(tube.hidden?.[tube.hidden.length - 1], `nivel ${level.number}`).toBe(false);
+          expect(tube.hidden?.slice(0, -1).every(Boolean), `nivel ${level.number}`).toBe(true);
+        }
         expect(tube.balls.length).toBeLessThanOrEqual(d.capacity);
       }
       const counts = Array.from({ length: d.colors }, () => 0);
       for (const tube of level.tubes) for (const ball of tube.balls) counts[ball]++;
       expect(counts.every((n) => n === d.capacity), `nivel ${level.number}`).toBe(true);
-      const sim = level.tubes.map((t) => ({ ...t, balls: [...t.balls] }));
+      const sim = level.tubes.map((t) => ({ ...t, balls: [...t.balls], hidden: t.hidden ? [...t.hidden] : undefined }));
       for (const move of level.solution) {
         expect(pour(sim, move.from, move.to, d.capacity), `jugada ilegal en el nivel ${level.number}`).toBe(true);
       }

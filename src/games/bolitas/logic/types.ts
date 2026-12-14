@@ -3,9 +3,15 @@ import type { Difficulty } from '../config';
 /** Un tubo. Las bolitas van de abajo (índice 0) hacia arriba. */
 export interface Tube {
   balls: number[];
+  /**
+   * Cada bolita, en el mismo orden: `true` si todavía no se ha visto.
+   * Cuando pasa a `false` ya no vuelve a `true`, salvo al deshacer
+   * justo la jugada que la descubrió.
+   */
+  hidden?: boolean[];
   /** Color del candado que abre este tubo, o `null` si no tiene. */
   lock: number | null;
-  /** Si es verdad, solo se ve la bolita de arriba. */
+  /** Si es verdad, al empezar solo se ve la bolita de arriba. */
   covered: boolean;
 }
 

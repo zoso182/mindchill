@@ -163,6 +163,7 @@ function finish(rng: Rng, tubes: Tube[], d: Difficulty, rev: Move[]): boolean {
     .filter(({ t }) => t.lock === null && !isComplete(t, d.capacity) && t.balls.length >= 2);
   if (candidates.length < d.covered) return false;
   for (const { i } of rng.shuffle(candidates).slice(0, d.covered)) tubes[i].covered = true;
+  for (const tube of tubes) tube.hidden = tube.balls.map((_, k) => tube.covered && k !== tube.balls.length - 1);
   // `rev` ya está armado; aquí solo se comprueba que no hayamos dejado el nivel resuelto.
   return rev.length > 0;
 }
