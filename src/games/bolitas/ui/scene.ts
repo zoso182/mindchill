@@ -83,50 +83,43 @@ export class Scene {
   /**
    * Lleva una bolita de un punto a otro, por encima de los tubos.
    * Con `drop`, baja al final. Con `shake`, niega de lado a lado al llegar.
+   *
+   * El viaje va en el atributo SVG `transform`, no en una animación CSS:
+   * Safari a menudo no mueve un grupo SVG si el desplazamiento es de CSS.
+   * Aunque el teléfono pida menos movimiento, el camino se sigue viendo,
+   * solo un poco más corto.
    */
   async glide(opts: { color: number; hidden?: boolean; from: Point; to: Point; over?: Point; drop?: boolean; shake?: boolean }): Promise<void> {
-    if (reduced()) return;
+    const gentle = reduced();
+    const pace = (ms: number) => (gentle ? Math.max(90, Math.round(ms * 0.6)) : ms);
     const r = this.layout.ball / 2;
     const layer = svg('g', { class: 'bol-flyer' }, this.root);
     svg('circle', { cx: 0, cy: 0, r: r + 8, fill: ballHex(opts.color), 'fill-opacity': 0.16 }, layer);
     drawBall(layer, 0, 0, r, opts.color, opts.hidden);
-    const at = (p: Point) => `translate(${p.x}px, ${p.y}px)`;
-    const move = (from: Point, to: Point, duration: number, easing: string) => {
-      if (Math.hypot(to.x - from.x, to.y - from.y) <= 1.5) return Promise.resolve();
-      return layer.animate(
-        [{ transform: at(from) }, { transform: at(to) }],
-        { duration, easing, fill: 'forwards' },
-      ).finished.then(() => undefined);
-    };
-    layer.style.transform = at(opts.from);
+    const place = (p: Point, dx = 0) => layer.setAttribute('transform', `translate(${(p.x + dx).toFixed(2)} ${p.y.toFixed(2)})`);
     const above = opts.over ?? (opts.drop ? { x: opts.to.x, y: opts.from.y } : opts.to);
     const laneY = Math.min(opts.from.y, above.y);
     const corner = { x: opts.from.x, y: laneY };
     const across = { x: above.x, y: laneY };
-    try {
-      await move(opts.from, corner, 130, 'cubic-bezier(.2,.7,.2,1)');
-      const dx = Math.abs(across.x - corner.x);
-      await move(corner, across, Math.max(150, Math.min(300, 110 + dx * 0.5)), 'cubic-bezier(.22,.8,.3,1)');
-      await move(across, above, 120, 'cubic-bezier(.3,.7,.3,1)');
-      if (opts.shake) {
-        const base = at(above);
-        await layer.animate(
-          [
-            { transform: `${base} translateX(0px)`, offset: 0 },
-            { transform: `${base} translateX(-10px)`, offset: 0.18 },
-            { transform: `${base} translateX(10px)`, offset: 0.42 },
-            { transform: `${base} translateX(-7px)`, offset: 0.66 },
-            { transform: `${base} translateX(5px)`, offset: 0.84 },
-            { transform: `${base} translateX(0px)`, offset: 1 },
-          ],
-          { duration: 360, easing: 'ease-in-out', fill: 'forwards' },
-        ).finished;
-      }
-      if (opts.drop) await move(above, opts.to, 190, 'cubic-bezier(.45,0,.8,1)');
-    } catch {
-      // Si se cancela la animación, el dibujo siguiente deja la bolita en su sitio.
-    }
+    place(opts.from);
+    await slide(opts.from, corner, pace(140), easeOut);
+    const dx = Math.abs(across.x - corner.x);
+    await slide(corner, across, pace(Math.max(160, Math.min(320, 120 + dx * 0.5))), easeInOut);
+    await slide(across, above, pace(120), easeOut);
+    if (opts.shake) await wobble(place, above, pace(380));
+    if (opts.drop) await slide(above, opts.to, pace(200), easeIn);
     layer.remove();
+
+    function slide(from: Point, to: Point, duration: number, ease: (t: number) => number): Promise<void> {
+      if (Math.hypot(to.x - from.x, to.y - from.y) <= 1.5) {
+        place(to);
+        return Promise.resolve();
+      }
+      return run(duration, (t) => {
+        const e = ease(t);
+        place({ x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e });
+      });
+    }
   }
 
   tubeAt(target: EventTarget | null): number {
@@ -140,7 +133,7 @@ export class Scene {
     const view = this.view;
     if (!view) return;
     const reduce = reduced();
-    const slide = this.slideNext && !reduce;
+    const slide = this.slideNext;
     const previous = this.anchors;
     const oldCount = this.paintedTubes;
     this.anchors = new Map();
@@ -217,10 +210,13 @@ export class Scene {
       if (view.hop === index) piece.classList.add('bol-hop');
       const was = previous.get(`${index}:${slot}`);
       if (slide && was && (was.x !== at.x || was.y !== at.y)) {
-        piece.animate(
-          [{ transform: `translate(${was.x - at.x}px, ${was.y - at.y}px)` }, { transform: 'translate(0px, 0px)' }],
-          { duration: 280, easing: 'cubic-bezier(.22,.8,.3,1)' },
-        );
+        const ox = was.x - at.x;
+        const oy = was.y - at.y;
+        const ms = reduce ? 180 : 280;
+        run(ms, (t) => {
+          const e = easeOut(t);
+          piece.setAttribute('transform', `translate(${(ox * (1 - e)).toFixed(2)} ${(oy * (1 - e)).toFixed(2)})`);
+        }).then(() => piece.removeAttribute('transform'));
       }
     });
 
@@ -258,6 +254,32 @@ export class Scene {
 
 function reduced(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+const easeOut = (t: number) => 1 - (1 - t) ** 3;
+const easeIn = (t: number) => t ** 3;
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
+
+/** Un tramo del viaje. No usa animaciones CSS: Safari no siempre las aplica a un grupo SVG. */
+function run(duration: number, frame: (t: number) => void): Promise<void> {
+  return new Promise((resolve) => {
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      frame(t);
+      if (t < 1) requestAnimationFrame(step);
+      else resolve();
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+/** Vaivén de «no»: dos idas y vueltas, más corto si el teléfono pide menos movimiento. */
+function wobble(place: (p: Point, dx?: number) => void, at: Point, duration: number): Promise<void> {
+  return run(duration, (t) => {
+    const swing = Math.sin(t * Math.PI * 4) * 11 * (1 - t * 0.25);
+    place(at, swing);
+  });
 }
 
 function label(tube: Tube, index: number, capacity: number, locked: boolean): string {

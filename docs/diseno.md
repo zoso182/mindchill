@@ -258,7 +258,7 @@ Los poderes usan las mismas placas de color que el resto de juegos. Aparecen poc
 | Descubrir | 8 | Muestra todas las bolitas de un tubo tapado. |
 | Guía | 12 | Durante 10 segundos, al levantar una bolita se marcan en verde los tubos donde puede caer. Sin la Guía, esos tubos no se marcan. |
 
-Al jugar, la bolita sube, cruza por encima de los tubos y baja al destino. Si el tubo no vale, se acerca, niega con un vaivén y vuelve a quedarse encima del tubo de origen. Para elegir otra bolita hay que tocar el mismo tubo y devolverla. Deshacer, 3 Bolitas y Tubo extra usan el mismo movimiento.
+Al jugar, la bolita sube, cruza por encima de los tubos y baja al destino. Si el tubo no vale, se acerca, niega con un vaivén y vuelve a quedarse encima del tubo de origen. Para elegir otra bolita hay que tocar el mismo tubo y devolverla. Deshacer, 3 Bolitas y Tubo extra usan el mismo movimiento. Si el teléfono pide menos movimiento, el viaje es más corto, pero se sigue viendo.
 
 La primera vez que aparecen un candado o un tubo tapado, el inicio del nivel lo explica.
 
