@@ -2,7 +2,7 @@ import type { GameContext } from '../../../core/game';
 import { clock } from '../../../ui/format';
 import { loadSettings, saveSettings } from '../../../ui/sound';
 import { wait } from '../../../ui/svg';
-import { POWER_UNLOCK, POWERS, type PowerId } from '../config';
+import { GUIA_SECONDS, POWER_UNLOCK, POWERS, type PowerId } from '../config';
 import { generateLevel } from '../logic/generator';
 import { cloneTubes, isComplete, isOpen, pour } from '../logic/rules';
 import { Session } from '../logic/session';
@@ -11,7 +11,7 @@ import { addPower, frontier, markSeen, powers, rewardAll, saveResult, seen, unlo
 import { ballName } from './art';
 import { Feedback } from './feedback';
 import { ICON, stars } from './icons';
-import { Scene, type SceneView } from './scene';
+import { Scene } from './scene';
 
 const POWER_IDS = Object.keys(POWERS) as PowerId[];
 
@@ -20,7 +20,7 @@ const NEWS: Record<string, { icon: string; title: string; text: string }> = {
   inicio: {
     icon: '●',
     title: 'cómo se juega',
-    text: 'Toca la bolita de arriba y luego otro tubo. Cae si ese tubo está vacío o tiene el mismo color arriba, y le queda sitio.',
+    text: 'Toca la bolita de arriba y luego el tubo donde cae. Para elegir otra, toca el mismo tubo y vuelve a entrar.',
   },
   candado: {
     icon: '⌖',
@@ -52,7 +52,12 @@ export class PlayScreen {
   private shake: number | null = null;
   private key: number | null = null;
   private hop: number | null = null;
-  private flight: SceneView['flight'] = null;
+  private hideLift = false;
+  private hideTop: number | null = null;
+  private animating = false;
+  private guiaUntil = 0;
+  private guiaTimer = 0;
+  private guiaPauseAt = 0;
   private busy = false;
   private alive = true;
   private frame = 0;
@@ -86,6 +91,7 @@ export class PlayScreen {
         </header>
         <div class="stage">
           <div class="stage-note reveal-note" hidden>${ICON.descubrir}<span>Toca un tubo tapado</span></div>
+          <div class="stage-note guia-note" hidden>${ICON.guia}<span>Guía</span></div>
           <div class="stage-note toast" hidden></div>
         </div>
         <div class="powers" role="toolbar" aria-label="Poderes">
@@ -97,7 +103,9 @@ export class PlayScreen {
     this.overlay = root.querySelector('.overlay')!;
     const stage = root.querySelector('.stage')!;
     stage.appendChild(this.scene.root);
-    this.observer = new ResizeObserver(() => this.render());
+    this.observer = new ResizeObserver(() => {
+      if (!this.animating) this.render();
+    });
     this.observer.observe(stage);
     root.addEventListener('click', this.onClick);
     this.scene.root.addEventListener('pointerup', this.onPointerUp);
@@ -111,6 +119,7 @@ export class PlayScreen {
     this.scene.root.removeEventListener('pointerup', this.onPointerUp);
     this.scene.root.removeEventListener('contextmenu', this.prevent);
     this.observer.disconnect();
+    this.stopGuia();
     clearTimeout(this.toastTimer);
     clearTimeout(this.winTimer);
     clearTimeout(this.keyTimer);
@@ -127,8 +136,10 @@ export class PlayScreen {
     this.lift = null;
     this.hintTube = null;
     this.hop = null;
-    this.flight = null;
+    this.hideLift = false;
+    this.hideTop = null;
     this.busy = false;
+    this.stopGuia();
     this.setRevealMode(false);
     this.available = unlockedPowers(this.levelNumber);
     this.render();
@@ -148,12 +159,13 @@ export class PlayScreen {
       tubes,
       capacity: this.level.capacity,
       lift,
-      targets: lift !== null && tubes === this.session.tubes ? this.session.destinations(lift) : [],
+      hideLift: this.hideLift,
+      hideTop: this.hideTop,
+      targets: this.guiaOn() && lift !== null && tubes === this.session.tubes ? this.session.destinations(lift) : [],
       hint: this.hintTube,
       hop: this.hop,
       shake: this.shake,
       key: this.key,
-      flight: this.flight,
     }, width, height);
     this.updateHud();
   }
@@ -183,7 +195,12 @@ export class PlayScreen {
     if (this.session.won || this.busy) return false;
     if (id === 'tubo') return this.session.extraRoom;
     if (id === 'bolitas') return this.session.hasMove();
+    if (id === 'guia') return !this.guiaOn();
     return this.session.hasCovered;
+  }
+
+  private guiaOn(): boolean {
+    return this.guiaUntil > performance.now();
   }
 
   private toast(text: string): void {
@@ -202,69 +219,170 @@ export class PlayScreen {
       this.revealTube(index);
       return;
     }
-    if (index < 0) {
-      this.dropLift();
+    if (this.lift !== null) {
+      if (index < 0) return;
+      if (index === this.lift) {
+        void this.putBack();
+        return;
+      }
+      if (this.session.destinations(this.lift).includes(index)) {
+        void this.playPour(this.lift, index);
+        return;
+      }
+      void this.refuse(index);
       return;
     }
-    if (this.lift !== null && this.session.destinations(this.lift).includes(index)) {
-      this.playPour(this.lift, index, true);
-      return;
-    }
-    if (this.lift === index) {
-      this.dropLift();
-      return;
-    }
+    if (index < 0) return;
     const tube = this.session.tubes[index];
     if (tube && !this.session.isOpen(index)) {
-      this.feedback.locked();
-      this.feedback.haptic(14);
-      this.shake = index;
-      this.key = tube.lock;
-      this.lift = null;
-      this.render();
-      this.toast(tube.lock !== null ? `Se abre con el ${ballName(tube.lock).toLowerCase()}` : 'Está cerrado');
-      clearTimeout(this.keyTimer);
-      this.keyTimer = window.setTimeout(() => {
-        this.shake = null;
-        this.key = null;
-        this.render();
-      }, 900);
+      this.flashLock(index, tube.lock);
       return;
     }
     if (this.session.canLift(index)) {
-      this.lift = index;
-      this.hintTube = null;
-      this.feedback.lift();
-      this.feedback.haptic(6);
-      this.render();
+      void this.liftBall(index);
       return;
     }
     if (tube && tube.balls.length) this.toast('No hay sitio para esa bolita');
   };
 
-  private dropLift(): void {
-    if (this.lift === null) return;
-    this.lift = null;
+  /** La bolita sale del tubo y se queda flotando encima. */
+  private async liftBall(index: number): Promise<void> {
+    if (this.busy) return;
+    const color = this.topColor(index);
+    if (color === null) return;
+    this.busy = true;
+    this.animating = true;
+    this.hintTube = null;
+    this.lift = index;
+    this.hideLift = true;
+    this.render();
+    this.feedback.lift();
+    this.feedback.haptic(6);
+    const slot = this.session.tubes[index].balls.length - 1;
+    await this.scene.glide({ color, from: this.scene.slotPose(index, slot), to: this.scene.hoverPose(index) });
+    this.hideLift = false;
+    this.animating = false;
+    this.busy = false;
+    if (!this.alive) return;
     this.render();
   }
 
+  /** La bolita baja otra vez al mismo tubo. */
+  private async putBack(): Promise<void> {
+    if (this.lift === null) return;
+    const owns = !this.busy;
+    const index = this.lift;
+    const color = this.topColor(index);
+    if (color === null) return;
+    if (owns) {
+      this.busy = true;
+      this.animating = true;
+    }
+    this.hideLift = true;
+    this.render();
+    await this.scene.glide({
+      color,
+      from: this.scene.hoverPose(index),
+      to: this.scene.slotPose(index, this.session.tubes[index].balls.length - 1),
+      drop: true,
+    });
+    this.lift = null;
+    this.hideLift = false;
+    if (!owns) return;
+    this.animating = false;
+    this.busy = false;
+    if (!this.alive) return;
+    this.render();
+  }
+
+  /** El tubo no vale: la bolita se acerca, niega y vuelve a flotar. */
+  private async refuse(index: number): Promise<void> {
+    if (this.lift === null || this.busy) return;
+    const from = this.lift;
+    const color = this.topColor(from);
+    if (color === null) return;
+    this.busy = true;
+    this.animating = true;
+    this.hideLift = true;
+    const tube = this.session.tubes[index];
+    if (tube && !this.session.isOpen(index)) this.markLock(index, tube.lock);
+    this.render();
+    this.feedback.locked();
+    this.feedback.haptic(12);
+    const back = this.scene.hoverPose(from);
+    await this.scene.glide({ color, from: back, to: this.scene.hoverPose(index), shake: true });
+    await this.scene.glide({ color, from: this.scene.hoverPose(index), to: back });
+    this.hideLift = false;
+    this.animating = false;
+    this.busy = false;
+    if (!this.alive) return;
+    this.render();
+  }
+
+  private flashLock(index: number, key: number | null): void {
+    this.feedback.locked();
+    this.feedback.haptic(14);
+    this.markLock(index, key);
+    if (!this.animating) this.render();
+  }
+
+  private markLock(index: number, key: number | null): void {
+    this.shake = index;
+    this.key = key;
+    this.toast(key !== null ? `Se abre con el ${ballName(key).toLowerCase()}` : 'Está cerrado');
+    clearTimeout(this.keyTimer);
+    this.keyTimer = window.setTimeout(() => {
+      this.shake = null;
+      this.key = null;
+      if (this.alive && !this.animating) this.render();
+    }, 900);
+  }
+
+  private topColor(index: number): number | null {
+    const balls = this.session.tubes[index]?.balls;
+    return balls?.length ? balls[balls.length - 1] : null;
+  }
+
   /** Vierte una bolita y, si el tubo se llena, lo celebra. */
-  private playPour(from: number, to: number, lifted: boolean): void {
+  private async playPour(from: number, to: number): Promise<void> {
+    if (this.busy) return;
+    const color = this.topColor(from);
+    if (color === null) return;
     const cap = this.level.capacity;
     const before = cloneTubes(this.session.tubes);
     const beforeDone = completed(before, cap);
-    const beforeOpen = this.session.tubes.map((_, i) => isOpen(before, i, cap));
-    if (!this.session.pour(from, to)) return;
+    const beforeOpen = before.map((_, i) => isOpen(before, i, cap));
+    this.busy = true;
+    this.animating = true;
+    this.hideLift = true;
+    this.render();
+    const land = before[to].balls.length;
+    await this.scene.glide({
+      color,
+      from: this.scene.hoverPose(from),
+      over: this.scene.hoverPose(to),
+      to: this.scene.slotPose(to, land),
+      drop: true,
+    });
+    if (!this.session.pour(from, to)) {
+      this.hideLift = false;
+      this.animating = false;
+      this.busy = false;
+      if (this.alive) this.render();
+      return;
+    }
     if (!this.startedAt) this.startedAt = Date.now();
     const frame = ++this.frame;
     this.lift = null;
+    this.hideLift = false;
     this.hintTube = null;
+    this.animating = false;
     this.feedback.pour();
     this.feedback.haptic(10);
-    this.flight = { from, to, lifted };
     this.hop = null;
+    this.busy = false;
+    if (!this.alive) return;
     this.render();
-    this.flight = null;
     this.celebrate(beforeDone, beforeOpen, frame);
   }
 
@@ -343,47 +461,123 @@ export class PlayScreen {
     }
     this.setRevealMode(false);
     this.hintTube = null;
-    if (id === 'tubo') {
-      if (!this.session.addTube()) return;
+    if (id === 'guia') {
+      if (!this.session.guide()) return;
       this.spend(id);
-      this.lift = null;
       this.feedback.haptic(12);
+      this.guiaUntil = performance.now() + GUIA_SECONDS * 1000;
+      this.guiaPauseAt = 0;
+      this.kickGuia();
       this.render();
+      return;
+    }
+    if (id === 'tubo') {
+      void this.playExtraTube();
       return;
     }
     void this.playBolitas();
   }
 
+  private kickGuia(): void {
+    clearTimeout(this.guiaTimer);
+    const tick = () => {
+      if (!this.alive) return;
+      const paused = !this.overlay.hidden || !!this.el.querySelector('.coach');
+      if (paused) {
+        if (!this.guiaPauseAt) this.guiaPauseAt = performance.now();
+        this.guiaTimer = window.setTimeout(tick, 200);
+        return;
+      }
+      if (this.guiaPauseAt) {
+        this.guiaUntil += performance.now() - this.guiaPauseAt;
+        this.guiaPauseAt = 0;
+      }
+      const left = this.guiaUntil - performance.now();
+      const note = this.el.querySelector<HTMLElement>('.guia-note')!;
+      if (left <= 0) {
+        note.hidden = true;
+        this.guiaUntil = 0;
+        this.updatePowers();
+        if (!this.animating) this.render();
+        return;
+      }
+      note.hidden = false;
+      note.querySelector('span')!.textContent = `Guía · ${Math.ceil(left / 1000)}`;
+      this.guiaTimer = window.setTimeout(tick, 200);
+    };
+    tick();
+  }
+
+  private stopGuia(): void {
+    clearTimeout(this.guiaTimer);
+    this.guiaUntil = 0;
+    this.guiaPauseAt = 0;
+    this.el.querySelector<HTMLElement>('.guia-note')?.setAttribute('hidden', '');
+    const note = this.el.querySelector<HTMLElement>('.guia-note');
+    if (note) note.hidden = true;
+  }
+
+  private async playExtraTube(): Promise<void> {
+    if (this.busy || !this.session.extraRoom) return;
+    this.busy = true;
+    this.animating = true;
+    try {
+      if (this.lift !== null) await this.putBack();
+      this.render();
+      if (!this.session.addTube()) return;
+      this.spend('tubo');
+      this.feedback.haptic(12);
+      this.scene.armSlide();
+    } finally {
+      this.animating = false;
+      this.busy = false;
+      if (this.alive) this.render();
+    }
+  }
+
   private async playBolitas(): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    this.animating = true;
+    if (this.lift !== null) await this.putBack();
     const cap = this.level.capacity;
     const before = cloneTubes(this.session.tubes);
     const moves = this.session.bolitas();
-    if (!moves.length) return;
+    if (!moves.length) {
+      this.animating = false;
+      this.busy = false;
+      if (this.alive) this.render();
+      return;
+    }
     this.spend('bolitas');
-    this.busy = true;
-    this.lift = null;
-    this.updateHud();
+    this.animating = true;
     let tubes = before;
     let done = completed(tubes, cap);
     let open = tubes.map((_, i) => isOpen(tubes, i, cap));
     const reduce = prefersReduced();
     try {
       for (const move of moves) {
+        const color = tubes[move.from].balls[tubes[move.from].balls.length - 1];
         const next = cloneTubes(tubes);
         if (!pour(next, move.from, move.to, cap)) break;
-        this.flight = { from: move.from, to: move.to, lifted: false };
-        this.hop = null;
-        this.render(next);
+        this.hideTop = move.from;
+        this.render(tubes);
+        await this.scene.glide({
+          color,
+          from: this.scene.slotPose(move.from, tubes[move.from].balls.length - 1),
+          over: this.scene.hoverPose(move.to),
+          to: this.scene.slotPose(move.to, next[move.to].balls.length - 1),
+          drop: true,
+        });
+        this.hideTop = null;
         this.feedback.pour();
-        await wait(reduce ? 0 : 240);
         const fresh = [...completed(next, cap)].filter((i) => !done.has(i));
         const opened = next.some((t, i) => t.lock !== null && !open[i] && isOpen(next, i, cap));
+        this.hop = fresh.length ? fresh[fresh.length - 1] : null;
+        this.render(next);
         if (fresh.length) {
-          this.flight = null;
-          this.hop = fresh[fresh.length - 1];
           fresh.forEach((_, i) => this.feedback.complete(done.size + i));
-          this.render(next);
-          await wait(reduce ? 0 : 460);
+          await wait(reduce ? 0 : 420);
           this.hop = null;
         }
         if (opened) {
@@ -395,8 +589,9 @@ export class PlayScreen {
         open = tubes.map((_, i) => isOpen(tubes, i, cap));
       }
     } finally {
-      this.flight = null;
+      this.hideTop = null;
       this.hop = null;
+      this.animating = false;
       this.busy = false;
       if (!this.alive) return;
       this.render();
@@ -451,21 +646,57 @@ export class PlayScreen {
     this.el.appendChild(coach);
   }
 
-  private undo(): void {
-    const undone = this.session.undo();
-    if (!undone) return;
-    if (undone.power) this.inventory = addPower(undone.power, 1);
-    this.lift = null;
-    this.hintTube = null;
-    this.feedback.undo();
-    this.feedback.haptic(8);
-    this.render();
+  private async undo(): Promise<void> {
+    if (this.busy || !this.session.canUndo) return;
+    this.busy = true;
+    this.animating = true;
+    try {
+      if (this.lift !== null) await this.putBack();
+      const before = cloneTubes(this.session.tubes);
+      const undone = this.session.undo();
+      if (!undone) return;
+      if (undone.power) this.inventory = addPower(undone.power, 1);
+      if (undone.power === 'guia') this.stopGuia();
+      this.hintTube = null;
+      this.feedback.undo();
+      this.feedback.haptic(8);
+      let visual = before;
+      for (const move of [...undone.moves].reverse()) {
+        const leaving = visual[move.to];
+        const color = leaving?.balls[leaving.balls.length - 1];
+        if (color === undefined) break;
+        const next = cloneTubes(visual);
+        const ball = next[move.to].balls.pop();
+        if (ball === undefined) break;
+        next[move.from].balls.push(ball);
+        this.hideTop = move.to;
+        this.render(visual);
+        await this.scene.glide({
+          color,
+          from: this.scene.slotPose(move.to, leaving.balls.length - 1),
+          over: this.scene.hoverPose(move.from),
+          to: this.scene.slotPose(move.from, next[move.from].balls.length - 1),
+          drop: true,
+        });
+        this.hideTop = null;
+        visual = next;
+      }
+      if (!undone.moves.length) this.scene.armSlide();
+    } finally {
+      this.hideTop = null;
+      this.animating = false;
+      this.busy = false;
+      if (this.alive) this.render();
+    }
   }
 
   private restart(): void {
-    for (const id of this.session.restart()) this.inventory = addPower(id, 1);
+    const used = this.session.restart();
+    for (const id of used) this.inventory = addPower(id, 1);
+    if (used.includes('guia')) this.stopGuia();
     this.startedAt = 0;
     this.lift = null;
+    this.hideLift = false;
     this.hintTube = null;
     this.setRevealMode(false);
     this.render();
@@ -474,8 +705,7 @@ export class PlayScreen {
 
   private showHint(): void {
     const hint = this.session.hint();
-    if (!hint) return;
-    this.lift = null;
+    if (!hint || this.busy) return;
     this.hintTube = hint.from;
     const color = this.session.tubes[hint.from]?.balls.at(-1);
     this.toast(color === undefined ? 'Mueve esa bolita' : `Mueve la bolita ${ballName(color).toLowerCase()}`);

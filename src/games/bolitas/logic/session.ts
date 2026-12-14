@@ -8,6 +8,8 @@ interface Step {
   /** Índice de la siguiente jugada de la solución, o -1 si el jugador se desvió. */
   cursor: number;
   power?: PowerId;
+  /** Jugadas hechas en este paso, para animarlas al deshacer. */
+  moves?: Move[];
 }
 
 /**
@@ -60,7 +62,7 @@ export class Session {
 
   canLift(index: number): boolean {
     if (this.won || !this.tubes[index] || !this.isOpen(index)) return false;
-    return this.tubes[index].balls.length > 0 && this.destinations(index).length > 0;
+    return this.tubes[index].balls.length > 0;
   }
 
   destinations(from: number): number[] {
@@ -75,20 +77,20 @@ export class Session {
   pour(from: number, to: number): boolean {
     if (this.won || !canPour(this.tubes, from, to, this.level.capacity)) return false;
     const follows = this.onScript() && sameMove(this.level.solution[this.cursor], { from, to });
-    this.push();
+    this.push(undefined, [{ from, to }]);
     pour(this.tubes, from, to, this.level.capacity);
     this.cursor = follows ? this.cursor + 1 : -1;
     return true;
   }
 
   /** Deshace la última jugada. Si fue un poder, indica cuál, para devolverlo. */
-  undo(): { power?: PowerId } | null {
+  undo(): { power?: PowerId; moves: Move[] } | null {
     if (this.won) return null;
     const previous = this.history.pop();
     if (!previous) return null;
     this.tubes = previous.tubes;
     this.cursor = previous.cursor;
-    return { power: previous.power };
+    return { power: previous.power, moves: previous.moves ?? [] };
   }
 
   /** Vuelve al principio. Devuelve los poderes usados, para devolverlos. */
@@ -125,13 +127,20 @@ export class Session {
   bolitas(): Move[] {
     const moves = this.nextMoves(BOLITAS_MOVES);
     if (!moves.length) return [];
-    this.push('bolitas');
+    this.push('bolitas', moves);
     for (const move of moves) {
       const follows = this.cursor >= 0 && sameMove(this.level.solution[this.cursor], move);
       pour(this.tubes, move.from, move.to, this.level.capacity);
       this.cursor = follows ? this.cursor + 1 : -1;
     }
     return moves;
+  }
+
+  /** Guía: no cambia el tablero. Deshacerla devuelve el poder. */
+  guide(): boolean {
+    if (this.won) return false;
+    this.push('guia');
+    return true;
   }
 
   /** Descubrir: enseña todas las bolitas de un tubo tapado. */
@@ -143,8 +152,8 @@ export class Session {
     return true;
   }
 
-  private push(power?: PowerId): void {
-    this.history.push({ tubes: cloneTubes(this.tubes), cursor: this.cursor, power });
+  private push(power?: PowerId, moves?: Move[]): void {
+    this.history.push({ tubes: cloneTubes(this.tubes), cursor: this.cursor, power, moves });
   }
 
   /** Seguimos en la solución y los tubos añadidos, si los hay, están vacíos. */

@@ -59,12 +59,16 @@ export const POWERS = {
   tubo: { name: 'Tubo extra', description: 'Añade un tubo vacío en este nivel.' },
   bolitas: { name: '3 Bolitas', description: 'Hace tres movimientos hacia la solución.' },
   descubrir: { name: 'Descubrir', description: 'Toca un tubo tapado para ver todas sus bolitas.' },
+  guia: { name: 'Guía', description: 'Durante 10 segundos, al levantar una bolita se marcan en verde los tubos donde puede caer.' },
 } as const;
 export type PowerId = keyof typeof POWERS;
 
 /** Nivel desde el que aparece cada poder. */
-export const POWER_UNLOCK: Record<PowerId, number> = { tubo: 1, bolitas: 4, descubrir: 8 };
+export const POWER_UNLOCK: Record<PowerId, number> = { tubo: 1, bolitas: 4, descubrir: 8, guia: 12 };
 export const STARTING_POWERS = 10;
+
+/** Guía: cuántos segundos se marcan los tubos válidos. */
+export const GUIA_SECONDS = 10;
 
 /** 3 Bolitas: cuántas jugadas hace. Tubo extra: cuántos se pueden añadir en un nivel. */
 export const BOLITAS_MOVES = 3;
@@ -78,4 +82,5 @@ export const POWER_CLASS: Record<PowerId, string> = {
   tubo: 'power-giro',
   bolitas: 'power-fontanero',
   descubrir: 'power-presion',
+  guia: 'power-rellenar',
 };

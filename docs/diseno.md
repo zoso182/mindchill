@@ -233,7 +233,7 @@ El total de tubos incluye los vacíos. Los candados y los tubos tapados son tubo
 
 En el teléfono los tubos se reparten en un estante (hasta 7) o en dos. El tubo mide al menos 40 px y la bolita ronda los 30 px, para que se lean bien en iPhone y en Android.
 
-- **Candado:** el tubo no se puede usar hasta completar un tubo del color del candado (el cuerpo del candado lleva ese color). Igual que la llave y el candado de Coches. Tocarlo lo sacude y señala ese color.
+- **Candado:** el tubo no se puede usar hasta completar un tubo del color del candado. La tapa entera que cierra el tubo va de ese color, y encima hay un candado oscuro para que se lea de un vistazo. Igual que la llave y el candado de Coches. Tocarlo lo sacude y dice el color.
 - **Tubo tapado:** solo se ve la bolita de arriba; las demás son grises con «?». Una bolita se ve cuando llega arriba. El poder Descubrir muestra todas las de un tubo de golpe.
 - **Grafito** (`#4A4F5C`) casi desaparece sobre la pared oscura. En Bolitas se aclara a `#B4BCCE` y lleva un borde claro.
 
@@ -256,6 +256,9 @@ Los poderes usan las mismas placas de color que el resto de juegos. Aparecen poc
 | Tubo extra | 1 | Añade un tubo vacío (como mucho dos por nivel). |
 | 3 Bolitas | 4 | Hace tres jugadas hacia la solución. |
 | Descubrir | 8 | Muestra todas las bolitas de un tubo tapado. |
+| Guía | 12 | Durante 10 segundos, al levantar una bolita se marcan en verde los tubos donde puede caer. Sin la Guía, esos tubos no se marcan. |
+
+Al jugar, la bolita sube, cruza por encima de los tubos y baja al destino. Si el tubo no vale, se acerca, niega con un vaivén y vuelve a quedarse encima del tubo de origen. Para elegir otra bolita hay que tocar el mismo tubo y devolverla. Deshacer, 3 Bolitas y Tubo extra usan el mismo movimiento.
 
 La primera vez que aparecen un candado o un tubo tapado, el inicio del nivel lo explica.
 

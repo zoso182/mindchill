@@ -70,7 +70,7 @@ describe('partida', () => {
     expect(play.undo()).toBe(null);
     const again = new Session(level);
     again.pour(2, 3);
-    expect(again.undo()).toEqual({});
+    expect(again.undo()?.moves).toEqual([{ from: 2, to: 3 }]);
     expect(again.tubes[2].balls).toEqual([0]);
     again.addTube();
     again.reveal(0);
@@ -120,7 +120,7 @@ describe('diseño de Bolitas', () => {
   });
 
   it('los poderes aparecen poco a poco y se empieza con 10', () => {
-    expect(POWER_UNLOCK).toEqual({ tubo: 1, bolitas: 4, descubrir: 8 });
+    expect(POWER_UNLOCK).toEqual({ tubo: 1, bolitas: 4, descubrir: 8, guia: 12 });
     expect(STARTING_POWERS).toBe(10);
   });
 
