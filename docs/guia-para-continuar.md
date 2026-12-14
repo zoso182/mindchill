@@ -78,8 +78,8 @@ El puzzle en curso. La ficha está en [diseno.md](diseno.md), sección 3.7. Hay 
 | Fase | Estado |
 |---|---|
 | B0 Diseño | ✅ |
-| **B1 Lógica y generador** | **Siguiente** |
-| B2 Prototipo jugable (escena, toque, portada, niveles) | Pendiente |
+| B1 Lógica y generador | ✅ |
+| **B2 Prototipo jugable (escena, toque, portada, niveles)** | **Siguiente** |
 | B3 Poderes que aparecen poco a poco | Pendiente |
 | B4 Candados y tubos tapados | Pendiente |
 | B5 Curva de dificultad y colores de Difícil y GOAT | Pendiente |
