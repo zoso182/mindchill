@@ -207,6 +207,62 @@ Rotan nivel a nivel, cada uno con su fuente, su destino y sus casillas ocupadas 
 | Cocina | grifo → olla | taza, tomate, huevo, queso, galleta, cuchara |
 | Sótano | calentador → lavadora | tuerca, caja, arañita, foco, pintura, tornillo |
 
+## 3.7 Puzzle 3: Bolitas
+
+Ordenar bolitas de colores en tubos de vidrio. Relajante: sin temporizador, sin límite de jugadas y sin perder. El aspecto aprobado es una pared azul oscura, una lámpara y estantes de madera; los tubos son de vidrio y las bolitas, círculos perfectos.
+
+### 3.7.1 Reglas
+
+- Cada tubo es una pila. Una jugada pasa **una** bolita de arriba a otro tubo.
+- El destino tiene que estar vacío o tener arriba una bolita del mismo color, y le tiene que quedar sitio.
+- Se gana cuando cada color ocupa un tubo entero (el resto puede quedar vacío).
+- Deshacer y reiniciar, siempre. Deshacer una jugada de poder, o reiniciar, devuelve ese poder.
+
+### 3.7.2 Dificultad
+
+El total de tubos incluye los vacíos. Los candados y los tubos tapados son tubos que ya cuentan en ese total (no se suman aparte).
+
+| Dificultad | Colores | Bolitas por tubo | Tubos | Vacíos | Candados | Tapados |
+|---|---|---|---|---|---|---|
+| Súper fácil | 3 | 3 | 5 | 2 | 0 | 0 |
+| Fácil | 3 | 4 | 5 | 2 | 0 | 0 |
+| Medio | 5 | 4 | 7 | 2 | 0 | 0 |
+| Avanzado | 7 | 4 | 9 | 2 | 1 | 1 |
+| Difícil | 9 | 5 | 11 | 2 | 2 | 2 |
+| GOAT | 12 | 5 | 14 | 2 | 3 | 3 |
+
+En el teléfono los tubos se reparten en un estante (hasta 7) o en dos. El tubo mide al menos 40 px y la bolita ronda los 30 px, para que se lean bien en iPhone y en Android.
+
+- **Candado:** el tubo no se puede usar hasta completar un tubo del color del candado (el cuerpo del candado lleva ese color). Igual que la llave y el candado de Coches. Tocarlo lo sacude y señala ese color.
+- **Tubo tapado:** solo se ve la bolita de arriba; las demás son grises con «?». Una bolita se ve cuando llega arriba. El poder Descubrir muestra todas las de un tubo de golpe.
+- **Grafito** (`#4A4F5C`) casi desaparece sobre la pared oscura. En Bolitas se aclara a `#B4BCCE` y lleva un borde claro.
+
+Los colores son los doce de la colección, en el mismo orden (del coral al grafito).
+
+### 3.7.3 Generador
+
+Se parte de un nivel ya resuelto (un tubo lleno por color, más los vacíos) y se aplican jugadas al revés: cada una deshace un movimiento legal. Por eso **todo nivel tiene solución**. Los candados se respetan en ese camino: primero se desordena el tubo cerrado mientras su color llave sigue completo, y solo después se rompe esa llave. Al jugar, hay que volver a completar la llave para abrirlo.
+
+La sal del generador es propia de Bolitas. No se tocan las semillas ni las claves `mindchill:` de Coches ni de Tuberías. El progreso de Bolitas vive en `mindchill:bolitas:`.
+
+### 3.7.4 Ayudas y poderes
+
+La barra de arriba no cambia: volver, nivel, deshacer, pista, reiniciar y ajustes. La pista señala la bolita que conviene mover.
+
+Los poderes usan las mismas placas de color que el resto de juegos. Aparecen poco a poco y la primera vez se explican. Se empieza con **10** de cada uno.
+
+| Poder | Desde el nivel | Qué hace |
+|---|---|---|
+| Tubo extra | 1 | Añade un tubo vacío (como mucho dos por nivel). |
+| 3 Bolitas | 4 | Hace tres jugadas hacia la solución. |
+| Descubrir | 8 | Muestra todas las bolitas de un tubo tapado. |
+
+La primera vez que aparecen un candado o un tubo tapado, el inicio del nivel lo explica.
+
+### 3.7.5 Cuando se completa un tubo
+
+El tubo lleno de un solo color recibe una tapa de ese color, unos destellos y un pequeño salto en cadena de sus bolitas (como la llegada del agua en Tuberías). Sonido suave y vibración corta. Sin música.
+
 ## 4. Sistema visual
 
 - **Tipografía:** DM Sans, incluida en la app para que funcione sin conexión.
@@ -306,6 +362,23 @@ src/
         cover.ts       Ilustración para la portada
         icons.ts       Iconos de sus poderes
         feedback.ts    Sonidos: giro, agua, destino lleno, bloqueo
+    bolitas/
+      config.ts        Colores, dificultades y poderes
+      index.ts         Rutas del puzzle (#/bolitas, #/bolitas/niveles, #/bolitas/12)
+      progress.ts      Progreso guardado (mindchill:bolitas:)
+      logic/           Reglas puras, con pruebas
+        rules.ts       Movimiento, candado, tubo tapado, victoria
+        generator.ts   Crea niveles con solución garantizada (jugadas al revés)
+        solver.ts      Pista y tres jugadas hacia la solución
+        session.ts     Partida: verter, deshacer, reiniciar y poderes
+      ui/
+        art.ts         Pared, lámpara, estante, tubo, bolita, candado
+        scene.ts       Escena: toques, selección y animaciones
+        screen.ts      Pantalla de juego, poderes y ventanas
+        levels.ts      Pantalla de niveles
+        cover.ts       Ilustración para la portada
+        icons.ts       Iconos de sus poderes
+        feedback.ts    Sonidos: verter, tubo completo, victoria
 ```
 
 - **Las reglas van separadas del dibujo.** La lógica de cada puzzle es código puro con pruebas automáticas (Vitest); la parte visual solo la muestra.
@@ -330,9 +403,16 @@ src/
 | T1 | Tuberías · lógica: piezas, agua por colores, goteos, bloqueos, generador con solución garantizada, pista y poderes; lo compartido con Coches pasa a `core` | ✅ |
 | T2 | Tuberías · prototipo jugable: dibujo, giros animados, agua que avanza, destinos, celebración, sonidos, portada y niveles. Poderes Giro automático, Fontanero y Presión | ✅ |
 | T3 | Tuberías · ajustes tras probarlo: extremos rectos en todas las piezas, fuentes y destinos en los costados y dentro del tablero, el Giro automático deja la pieza fija con candado | ✅ |
-| T4 | Tuberías · contenido: repaso de la curva de dificultad y del tamaño de casillas en Difícil y GOAT | Siguiente |
-| T5 | Tuberías · poderes y niveles especiales | |
-| T6 | Tuberías · pulido | |
+| T4 | Tuberías · contenido: la curva y el tamaño de casillas de Difícil y GOAT se dejan como están | ✅ |
+| T5 | Tuberías · poderes y niveles especiales. La Válvula queda definida y no se muestra | ✅ |
+| T6 | Tuberías · pulido. El puzzle se cierra aquí | ✅ |
+| B0 | Bolitas · diseño: reglas, dificultades, candados, tubos tapados, poderes y aspecto de los bocetos | ✅ |
+| B1 | Bolitas · lógica: movimiento, generador al revés con solución garantizada, candados, tubos tapados y poderes; con pruebas | Siguiente |
+| B2 | Bolitas · prototipo jugable: escena, toque para levantar y verter, pantalla de nivel, portada y registro | |
+| B3 | Bolitas · poderes que aparecen poco a poco, con su explicación la primera vez | |
+| B4 | Bolitas · tubos con candado y tubos tapados | |
+| B5 | Bolitas · curva de dificultad y colores en Difícil y GOAT (grafito más claro) | |
+| B6 | Bolitas · pulido: tapa, destellos, salto de las bolitas, sonidos | |
 
 ## 7. Decisiones tomadas
 

@@ -11,8 +11,9 @@ Esta guía es para quien retome MindChill: otra herramienta de IA o una persona.
 - **Código:** https://github.com/zoso182/mindchill
 - **Puzzles:**
   - **Coches:** terminado.
-  - **Tuberías:** jugable, en sus últimas etapas.
-  - La portada muestra además dos tarjetas de "Próximamente".
+  - **Tuberías:** terminado (T0 a T6).
+  - **Bolitas:** el puzzle en curso.
+  - La portada deja una tarjeta de "Próximamente" cuando Bolitas ya está en el menú.
 
 ## 2. Cómo trabajar con la dueña o dueño del proyecto
 
@@ -48,19 +49,17 @@ Terminado (fases 0–7 de [diseno.md](diseno.md), sección 6):
 
 ### Tuberías
 
+Terminada (T0 a T6). No se sigue trabajando en ella.
+
 | Fase | Estado |
 |---|---|
 | T0 Diseño | ✅ |
 | T1 Lógica y generador | ✅ |
 | T2 Prototipo jugable (escena, giros, agua que avanza, portada, niveles, poderes Giro automático, Fontanero y Presión) | ✅ |
 | T3 Ajustes (extremos rectos, fuentes y destinos en costados y dentro del tablero, Giro con candado) | ✅ |
-| **T4 Contenido:** repasar la curva de dificultad y el tamaño de casillas en Difícil y GOAT | **Siguiente** |
-| T5 Poderes y niveles especiales: falta el poder **Válvula** (cierra una salida de una T; está definido en `config.ts` pero oculto en la pantalla) | Pendiente |
-| T6 Pulido | Pendiente |
-
-**Notas para T4:**
-- En GOAT (8×10) las casillas quedan pequeñas: unos 34 px en el navegador del iPhone, algo más en la app instalada.
-- Ya está aprobado hacer los tableros de Difícil y GOAT más grandes, con casillas más pequeñas. Esperar la opinión de la dueña/dueño tras probarlo en su teléfono.
+| T4 Contenido: la curva y el tamaño de casillas de Difícil y GOAT se dejan como están | ✅ |
+| T5 Poderes y niveles especiales. La Válvula sigue definida en `config.ts` y no se muestra | ✅ |
+| T6 Pulido. Puzzle cerrado | ✅ |
 
 **Decisiones de diseño de Tuberías ya aprobadas (no cambiarlas):**
 - **Codos:** un tramo recto y luego un arco con la esquina hacia el interior de la casilla. Las rectas y las T terminan en recto.
@@ -71,6 +70,26 @@ Terminado (fases 0–7 de [diseno.md](diseno.md), sección 6):
   - El agua de todas las fuentes avanza a la vez.
   - Si dos colores se tocan, se bloquea la pieza a la que llegó más tarde (triangulito de aviso).
   - Las salidas abiertas gotean, sin castigo.
+
+### Bolitas
+
+El puzzle en curso. La ficha está en [diseno.md](diseno.md), sección 3.7. Hay que ordenar bolitas de colores en tubos de vidrio.
+
+| Fase | Estado |
+|---|---|
+| B0 Diseño | ✅ |
+| **B1 Lógica y generador** | **Siguiente** |
+| B2 Prototipo jugable (escena, toque, portada, niveles) | Pendiente |
+| B3 Poderes que aparecen poco a poco | Pendiente |
+| B4 Candados y tubos tapados | Pendiente |
+| B5 Curva de dificultad y colores de Difícil y GOAT | Pendiente |
+| B6 Pulido y animaciones | Pendiente |
+
+**Cuidados propios de Bolitas:**
+- Sal propia del generador. No cambiar las semillas ni las claves `mindchill:` de Coches ni de Tuberías.
+- El progreso se guarda en `mindchill:bolitas:`.
+- La barra de arriba y la barra de poderes no cambian de forma ni de estilo. Solo cambia lo que dicen: iconos, números y color de cada poder, reutilizando las clases que ya existen.
+- El grafito se aclara (`#B4BCCE`) y lleva borde claro: el `#4A4F5C` de Coches no se ve sobre la pared oscura. Ese cambio es solo de Bolitas.
 
 ## 5. Cómo está hecho
 
@@ -107,7 +126,7 @@ npm test         # pruebas automáticas
 npm run build    # comprueba tipos y genera dist/
 ```
 
-- **Desbloquear niveles para probar:** en la consola del navegador, `localStorage.setItem('mindchill:tuberias:level', '60')`, y luego abre `#/tuberias/42`.
+- **Desbloquear niveles para probar:** en la consola del navegador, `localStorage.setItem('mindchill:tuberias:level', '60')`, y luego abre `#/tuberias/42`. En Bolitas la clave es `mindchill:bolitas:level`.
 - **Capturas:** con Playwright, en un iPhone emulado (`devices['iPhone 13']`). Es la forma de enseñar los cambios visuales.
 
 ## 7. Publicar
@@ -122,4 +141,4 @@ npm run build    # comprueba tipos y genera dist/
 
 Copia esto al empezar la conversación, después de darle acceso al repositorio:
 
-> Vas a continuar mi proyecto MindChill, una colección de puzzles para el móvil (PWA con Vite + TypeScript). El código está en https://github.com/zoso182/mindchill. Antes de hacer nada, lee `docs/guia-para-continuar.md` y `docs/diseno.md`: ahí están las reglas del proyecto, el estado actual y las decisiones de diseño ya tomadas. Háblame en español y con palabras sencillas (soy diseñador/a gráfico/a). Si algo no está claro, pregúntame antes de rehacer código. Muéstrame capturas en tamaño iPhone de cada cambio visual. La siguiente etapa es la T4 de Tuberías.
+> Vas a continuar mi proyecto MindChill, una colección de puzzles para el móvil (PWA con Vite + TypeScript). El código está en https://github.com/zoso182/mindchill. Antes de hacer nada, lee `docs/guia-para-continuar.md` y `docs/diseno.md`: ahí están las reglas del proyecto, el estado actual y las decisiones de diseño ya tomadas. Háblame en español y con palabras sencillas (soy diseñador/a gráfico/a). Si algo no está claro, pregúntame antes de rehacer código. Muéstrame capturas en tamaño iPhone de cada cambio visual. Coches y Tuberías están terminados. El puzzle en curso es Bolitas.
